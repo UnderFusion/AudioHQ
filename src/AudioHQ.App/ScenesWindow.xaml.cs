@@ -9,13 +9,11 @@ namespace AudioHQ.App;
 /// Non-modal Scenes window: saves the current mix, lists the saved scenes and captures each
 /// scene's global hotkey. Binds to its own <see cref="ScenesViewModel"/> over the store.
 /// </summary>
-public partial class ScenesWindow : Window
+public partial class ScenesWindow : DialogWindow
 {
     public ScenesWindow()
     {
         InitializeComponent();
-        MaxHeight = SystemParameters.WorkArea.Height - ThemeResources.Size("Options.TitleBarAllowance");
-        Loaded += (_, _) => WindowPlacement.BesideOwner(this);
         Closed += (_, _) =>
         {
             // Closing while a capture box holds focus never fires LostKeyboardFocus, so make
@@ -41,8 +39,6 @@ public partial class ScenesWindow : Window
     }
 
     private ScenesViewModel? ViewModel => DataContext as ScenesViewModel;
-
-    private void Close_Click(object sender, RoutedEventArgs e) => Close();
 
     // Enter in the name box saves, exactly like the button.
     private void NameBox_KeyDown(object sender, KeyEventArgs e)

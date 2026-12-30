@@ -44,7 +44,14 @@ src/
     ClickSignal.cs           the generated tick
   AudioHQ.App/               WPF GUI
     App.xaml(.cs)            entry point: creates the window, logs unhandled exceptions
-    MainWindow.xaml(.cs)     window shell, title shows version, app-mixer slide-out panel
+    MainWindow.xaml(.cs)     window shell, header buttons, strips, app-mixer slide-out panel
+    Windowing/
+      AppWindow.cs           base of every window: own header, resize edges, grab cursor
+      DialogWindow.cs        base of Options, Scenes and EQ: starting size and placement
+      HeaderTheme.cs         switches between the seamless and the raised header
+      MixerWindowSizer.cs    main-window size rules, strip width and saved size
+      AppCursors.cs          open and closed hand cursors
+      WindowInterop.cs       Win32 messages, frame colours and window style bits
     MixerSettings.cs         persisted settings model (channels, source, window, presets)
     MixerSettingsSanitizer.cs repairs malformed lists, duplicates, gain and EQ values
     SettingsFile.cs          atomic JSON writes, last-good backup and restore
@@ -56,6 +63,8 @@ src/
         Typography.xaml      FontSize.* by role (Caption..Glyph)
         Spacing.xaml         6px rhythm: Spacing* + Inset.*/Gap.* thicknesses + Radius.*
         Motion.xaml          animation durations + shared easing
+        HeaderSeamless.xaml  window header look A, the default
+        HeaderRaised.xaml    window header look B, same keys, laid over A when chosen
       Tokens.xaml            converters + coupled app-mixer/combo geometry
       Controls/              one file per control family, keyed styles only
         Text.xaml            shared dialog title/section-title/field-label/body text roles
@@ -65,9 +74,12 @@ src/
         Sliders.xaml         vertical fader template (strips, EQ), scale label, app-mixer fader
         ScrollBars.xaml      ONE scrollbar template (base + named/global variants)
         Inputs.xaml          text boxes, rename box, check box, radio button, combo box
+        Windows.xaml         window frame, header buttons, header icons and the drawn logo
+      Cursors/               grab.cur and grabbing.cur, 32 to 96 px
     LevelBar.cs              thin self-drawn level meter
+    FaderScale.cs            keeps labels and the unity line level with the fader's values
     MeterBallistics.cs       pure meter scale, rise and fall
-    MasterStripControl.xaml(.cs) source master strip UI and unity-line positioning
+    MasterStripControl.xaml(.cs) source master strip UI
     ViewModels/
       ViewModelBase.cs       INotifyPropertyChanged base for every view model
       MixerViewModel.cs      root coordinator for source, latency, channels, settings
@@ -85,6 +97,7 @@ src/
       DeviceMonitor.cs       coalesces endpoint notifications and schedules safety checks
       PlaybackToolsViewModel.cs level meters, output delay and test click
       LevelMeterViewModel.cs one strip's meter bar
+      AppearanceViewModel.cs window header choice
       UpdateViewModel.cs     check preferences, status, consent and restart
       SourceDeviceSync.cs    reconcile the UI endpoint list and cache live identities
       ChannelDeviceSync.cs   reconcile presence and safe output endpoint replacements
@@ -116,7 +129,7 @@ src/
       ReleaseClient.cs       time-bounded metadata and portable asset requests
       UpdateArchive.cs       streaming verification and single executable extraction
       PortableInstaller.cs   process handoff, replacement, startup check and rollback
-    AppMixerWindow.cs        titled host used while the app mixer is detached
+    AppMixerWindow.cs        host window used while the app mixer is detached
     SingleInstance.cs        one copy per session, later launches show the first
     TrayController.cs        tray icon, minimise-to-tray and close-to-tray behavior
     StartupRegistration.cs   "Run with Windows" HKCU Run entry (per-user, best-effort)
@@ -168,6 +181,7 @@ tests/
     SettingsSandbox.cs       isolated paths for persistence tests
     SettingsSanitizerTests.cs invalid settings, nulls and duplicate records
     MixerSettingsResilienceTests.cs backup recovery and preferences
+    WindowFrameTests.cs      header choice, strip widths and saved window size
     UpdateTests.cs           versions, archive validation, replacement and rollback
     ReleaseClientTests.cs    API requests, network failures and redirects
 docs/

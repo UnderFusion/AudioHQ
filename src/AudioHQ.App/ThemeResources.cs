@@ -17,6 +17,8 @@ internal static class ThemeResources
 {
     public static double Size(string key) => Get<double>(key);
 
+    public static Thickness Margin(string key) => Get<Thickness>(key);
+
     /// <summary>A frozen brush from the theme. Throws if <paramref name="key"/> is not defined.</summary>
     public static SolidColorBrush Brush(string key) => Get<SolidColorBrush>(key);
 

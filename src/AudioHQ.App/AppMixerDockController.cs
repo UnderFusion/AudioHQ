@@ -1,6 +1,7 @@
 using System;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 using AudioHQ.App.ViewModels;
 
 namespace AudioHQ.App;
@@ -8,7 +9,7 @@ namespace AudioHQ.App;
 /// <summary>
 /// Owns where the per-app mixer lives: docked in the main window's left region, or detached
 /// into its own floating window. It owns the floating window's whole lifetime and keeps the
-/// dock button's icon/tooltip and the persisted AppMixerDetached flag in step with it.
+/// persisted AppMixerDetached flag in step with it.
 ///
 /// The same <c>AppPanel</c> element is re-parented rather than rebuilt, so the rows, their
 /// bindings and their scroll position survive a detach/attach.
@@ -32,13 +33,6 @@ internal sealed class AppMixerDockController
 
     /// <summary>True while the mixer lives in its own window rather than the main window.</summary>
     public bool IsDetached => _window is not null;
-
-    /// <summary>Dock button: detach when docked, re-attach when floating.</summary>
-    public void Toggle()
-    {
-        if (_window is null) Detach();
-        else Attach();
-    }
 
     /// <summary>
     /// Chevron while detached: hide/show the floating window instead of sliding the panel.
@@ -86,16 +80,14 @@ internal sealed class AppMixerDockController
         // assignment and would fight the floating window's layout.
         ClearPanelAnimations();
         _owner.AppMixerRegion.Children.Remove(_owner.AppPanel);
-        _owner.AppPanel.Width = PanelWidth;
-        _owner.AppPanel.Margin = new Thickness(0);
+        SetPanelLayout(detached: true);
         mixer.IsExpanded = true;
 
-        _window = new AppMixerWindow(_owner, _owner.AppPanel, _owner.AppMixerItems, mixer);
+        _window = new AppMixerWindow(_owner, _owner.AppPanel, _owner.AppMixerItems, mixer, Attach);
         _window.IsVisibleChanged += (_, _) => mixer.IsExpanded = _window?.IsVisible == true;
 
         viewModel.Settings.AppMixerDetached = true;
         viewModel.SaveSettings();
-        SetDockButton(detached: true);
         _window.Show();
     }
 
@@ -110,15 +102,13 @@ internal sealed class AppMixerDockController
 
         _owner.AppMixerRegion.Children.Add(_owner.AppPanel);
         DockPanel.SetDock(_owner.AppPanel, Dock.Left);
-        _owner.AppPanel.Width = PanelWidth;
-        _owner.AppPanel.Margin = OpenMargin;
+        SetPanelLayout(detached: false);
 
         var mixer = _mixer();
         if (mixer is not null) mixer.IsExpanded = true;
 
         viewModel.Settings.AppMixerDetached = false;
         viewModel.SaveSettings();
-        SetDockButton(detached: false);
     }
 
     /// <summary>Main window is closing for good: release the panel and close the floating host.</summary>
@@ -130,11 +120,16 @@ internal sealed class AppMixerDockController
         _window = null;
     }
 
-    private void SetDockButton(bool detached)
+    // Docked, the panel is a fixed-width card with its own title. Detached, the window is the card
+    // and its header the title, and the rows stretch with the window.
+    private void SetPanelLayout(bool detached)
     {
-        _owner.AppMixerDockButton.ToolTip = detached ? "Attach mixer" : "Detach mixer";
-        _owner.AppMixerDetachIcon.Visibility = detached ? Visibility.Collapsed : Visibility.Visible;
-        _owner.AppMixerAttachIcon.Visibility = detached ? Visibility.Visible : Visibility.Collapsed;
+        _owner.AppPanel.Width = detached ? double.NaN : PanelWidth;
+        _owner.AppPanel.Margin = detached ? new Thickness(0) : OpenMargin;
+        _owner.AppPanel.Background = detached ? Brushes.Transparent : ThemeResources.Brush("Brush.SurfaceRaised");
+        _owner.AppMixerContent.Width = detached ? double.NaN : ThemeResources.Size("AppMixerContentWidth");
+        _owner.AppMixerContent.Margin = ThemeResources.Margin(detached ? "AppMixerDetachedMargin" : "AppMixerContentMargin");
+        _owner.AppMixerHeader.Visibility = detached ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private void ClearPanelAnimations()

@@ -33,6 +33,7 @@
 | Switch the whole mix at once | Open **Scenes** (the layers icon), name the current mix and save it. Apply it there, from the tray menu, or with a hotkey you choose. |
 | See which outputs have signal | Watch the meter beside each fader. Turn meters off in **Options** if you prefer. |
 | Line up speakers that echo | Enable **Delay individual outputs** in **Options**, play the test click and raise the delay of the output you hear first. |
+| Fit the mixer to your screen | Drag any window edge. Faders and strips grow with the window. Pick a header look under **Appearance** in **Options**. |
 | Turn down one app | Open the left chevron for the Windows default device's app mixer. Pin, reorder or mute apps, or detach the panel. |
 | Switch a second output from the tray | Select the dot on its strip, then middle-click the tray icon. Startup and tray preferences are in **Options**. |
 

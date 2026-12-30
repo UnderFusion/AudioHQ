@@ -301,9 +301,24 @@ advance that count. Actual device loss bypasses this stabilization period.
   `OptionsWindow.xaml` reference them directly.
 - `MainWindow.xaml` keeps the shell layout inline, but repeated strip markup is
   named: `AppMixerRowTemplate` renders app rows, `ChannelStripTemplate` renders
-  output strips, and `MasterStripControl` owns the source master strip. The
-  master control also owns the 100% unity-line positioning because that logic
-  depends on named elements inside the strip.
+  output strips, and `MasterStripControl` owns the source master strip.
+  `FaderScale` places the scale numbers and the 100% line by value, so they stay right
+  at any fader height.
+- **Window frame.** Every window derives from `AppWindow`, which uses `WindowChrome` to
+  replace the Windows title bar with the header in `Controls/Windows.xaml`. The header is
+  still a caption to Windows (`HTCAPTION`), so moving, snapping, the system menu, shadow and
+  rounded corners stay native. That also means WPF gets no mouse input there: a button in the
+  header must use the `HeaderButton` style to be clickable, and `AppWindow` answers
+  `WM_SETCURSOR` itself to show the open hand. The outer 6 px of a window are its resize edge,
+  so no control may sit there. Only the main window (`IsPrimary`) minimizes and maximizes.
+- **Header look.** `HeaderSeamless.xaml` and `HeaderRaised.xaml` define the same keys.
+  `HeaderTheme` lays the raised one over the default when `MixerSettings.RaisedHeader` is set,
+  so those keys must be read through `DynamicResource`.
+- **Main-window size.** `MixerWindowSizer` keeps the window as wide as its strips until the
+  user drags a side edge. From then on the width is the user's: strips share it between
+  `Strip.MinWidth` and `Strip.MaxWidth`, and scroll below that. Dragging only the bottom edge
+  keeps the automatic width. The app-mixer panel always adds its own width, which is why the
+  saved width leaves it out. Faders take whatever height is left.
 - `MixerViewModel` (root, `DataContext` of `MainWindow`):
   - `Sources` - all active render devices; picking one delegates to
     `MixerSourceRecoveryViewModel`, which restarts capture and updates channel
@@ -459,25 +474,23 @@ it touches per-application Windows volumes, not the capture/fan-out pipeline.
   session appears. `FluidMoveBehavior` (Microsoft.Xaml.Behaviors.Wpf) on the items
   `StackPanel` animates rows sliding to their new position on any reorder.
 - **Docking.** The mixer header can move the existing `AppPanel` between the main
-  window and a borderless `AppMixerWindow`, so both modes share the same view model,
-  rows, drag behavior and scroll state. The detached host follows the main window's
+  window and an `AppMixerWindow`, so both modes share the same view model,
+  rows, drag behavior and scroll state. While detached, the window header replaces the
+  panel's own title row and holds the Attach button. The detached host follows the main window's
   left edge with the same 8 px child-window gap used by EQ placement. Its height follows
   the visible app rows up to the available work-area height. It opens fully expanded by
-  default for up to 10 apps (and no farther than the work area); a centered bottom handle
-  can shorten it.
-  It derives the limit from the live app count and the actual rendered row height, avoiding WPF's
-  constrained scroll-viewport measurement. A user drag can shorten it. The detached
-  host uses the same native draggable caption as the other app windows;
-  its X button hides rather than destroys it. Dock and attached expansion state persist
+  default for up to 10 apps (and no farther than the work area). It derives that limit from
+  the live app count and the list's desired height, because the list itself is stretched to
+  the viewport. Its edges can make it shorter, or wider for long app names.
+  Its X button hides rather than destroys it. Dock and attached expansion state persist
   separately in `MixerSettings`, allowing startup to restore attached-open,
   attached-closed, or detached exactly. The main window's left rail hides or shows the
   detached host and keeps the mixer refresh state synchronized with its visibility.
-  Attach restores the embedded panel
-  fully expanded. Its matched dock-action glyphs use a dim left-pointing Detach icon
-  and a bright right-pointing Attach icon.
+  Attach restores the embedded panel fully expanded.
 - **Main-window placement.** First launch uses WPF's centered-screen placement. Later
   launches restore the last normal `Left`/`Top` stored in `MixerSettings`, provided the
   point still intersects the current virtual desktop; invalid coordinates fall back to center.
+  A saved size is limited to the desktop as well.
   `WindowPlacement.FollowOwner` keeps modeless EQ and Options windows at their current
   offsets when the main window moves; manually moving a child updates that offset.
 - **EQ preset actions.** `EqWindow` retains the last selected non-Default preset when
@@ -532,7 +545,7 @@ it touches per-application Windows volumes, not the capture/fan-out pipeline.
   way code gets a theme value, and it throws on a missing key. Never re-declare a
   colour in C# with a fallback - that is how the fader ramp, the knob and the tray
   dot each ended up with their own drifting green.
-- **Dialogs share one skeleton.** Options, Scenes and EQ are a `DialogTitle`, then one
+- **Dialogs share one skeleton.** Options, Scenes and EQ are a `DialogWindow` with one
   `DialogSectionTitle` + `SectionCard` per topic, with a `SectionDivider` between groups
   inside a card. Every control row is `Size.Control` tall, so neighbours share both edges.
 - **Hover must stay visible in every state.** The EQ glyph sits on a pill that is itself

@@ -46,6 +46,10 @@ public static class MixerSettingsSanitizer
             settings.MainWindowLeft = null;
         if (settings.MainWindowTop is double top && !double.IsFinite(top))
             settings.MainWindowTop = null;
+        if (settings.MainWindowWidth is double width && !(double.IsFinite(width) && width > 0))
+            settings.MainWindowWidth = null;
+        if (settings.MainWindowHeight is double height && !(double.IsFinite(height) && height > 0))
+            settings.MainWindowHeight = null;
 
         settings.Channels = NormalizeChannels(settings.Channels);
         settings.AppMixerApps = NormalizeAppMixerApps(settings.AppMixerApps);

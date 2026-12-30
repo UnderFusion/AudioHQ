@@ -1,20 +1,16 @@
-<Window x:Class="AudioHQ.App.ScenesWindow"
+<local:DialogWindow x:Class="AudioHQ.App.ScenesWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:AudioHQ.App"
         Title="AudioHQ - Scenes"
-        Background="{StaticResource Brush.Surface}"
-        SizeToContent="WidthAndHeight"
-        WindowStartupLocation="Manual"
-        ResizeMode="NoResize"
-        UseLayoutRounding="True"
-        ShowInTaskbar="False">
+        HeaderTitle="Scenes"
+        Width="{StaticResource Scenes.Width}"
+        MinWidth="{StaticResource Scenes.MinWidth}">
     <!-- Scenes window: save the whole mix under a name, then switch to it from here, the tray
          submenu or a global hotkey. Same dialog surface and spacing tokens as Options. -->
     <ScrollViewer Style="{StaticResource DialogScrollViewer}">
-        <StackPanel Margin="{StaticResource Inset.L}" Width="{StaticResource Scenes.WindowWidth}">
-            <TextBlock Text="Scenes" Style="{StaticResource DialogTitle}" />
-
-            <TextBlock Text="New scene" Style="{StaticResource DialogSectionTitle}" />
+        <StackPanel Margin="{StaticResource Inset.Dialog}">
+            <TextBlock Text="New scene" Style="{StaticResource DialogFirstSectionTitle}" />
             <Border Style="{StaticResource SectionCard}">
             <DockPanel Margin="{StaticResource Gap.RowAction}">
                 <Button DockPanel.Dock="Right" Content="Save current mix" Style="{StaticResource DarkButtonAccent}"
@@ -106,9 +102,6 @@
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
 
-            <Button Content="Close" Style="{StaticResource DarkButtonAccent}" Click="Close_Click"
-                    Width="{StaticResource Size.CloseWidth}" HorizontalAlignment="Right" Margin="{StaticResource Gap.TopXl}"
-                    ToolTip="Close the Scenes window" AutomationProperties.Name="Close" />
         </StackPanel>
     </ScrollViewer>
-</Window>
+</local:DialogWindow>

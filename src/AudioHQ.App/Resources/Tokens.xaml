@@ -16,17 +16,35 @@
 
     <!-- App-mixer panel geometry (see AppPanelAnimator: it animates between the open and
          closed margins and the panel width). -->
-    <Thickness x:Key="AppMixerRegionMargin">6,12,0,12</Thickness>
+    <Thickness x:Key="AppMixerRegionMargin">6,0,0,12</Thickness>
     <Thickness x:Key="AppMixerPanelClosedMargin">0</Thickness>
     <Thickness x:Key="AppMixerPanelOpenMargin">6,0,6,0</Thickness>
     <Thickness x:Key="AppMixerContentMargin">12</Thickness>
+    <!-- Detached: the window header is the top space. -->
+    <Thickness x:Key="AppMixerDetachedMargin">12,0,12,12</Thickness>
     <Thickness x:Key="AppMixerRowPadding">6</Thickness>
     <Thickness x:Key="AppMixerStackGap">0,0,0,6</Thickness>
     <Thickness x:Key="AppMixerScrollBarMargin">6,0,0,0</Thickness>
     <sys:Double x:Key="AppMixerContentWidth">220</sys:Double>
     <sys:Double x:Key="AppMixerPanelWidth">244</sys:Double>
+    <sys:Double x:Key="AppMixerDetachedMaxWidth">480</sys:Double>
+    <sys:Double x:Key="AppMixerDetachedMinHeight">180</sys:Double>
 
-    <Thickness x:Key="MainContentMargin">6,12,12,12</Thickness>
+    <Thickness x:Key="MainContentMargin">6,0,12,12</Thickness>
+
+    <!-- Main window and strip geometry (see MixerWindowSizer). Height is without the gap the
+         raised header adds. MinContentWidth = master + one output + the add card + all margins. -->
+    <sys:Double x:Key="Main.Height">400</sys:Double>
+    <sys:Double x:Key="Main.MinHeight">330</sys:Double>
+    <sys:Double x:Key="Main.MinContentWidth">330</sys:Double>
+    <sys:Double x:Key="Strip.MinWidth">118</sys:Double>
+    <sys:Double x:Key="Strip.MaxWidth">200</sys:Double>
+    <sys:Double x:Key="Strip.AddWidth">58</sys:Double>
+    <!-- Twelve strips: past that the row scrolls instead of growing the window. -->
+    <sys:Double x:Key="Strip.AutoRowWidth">1488</sys:Double>
+    <!-- Room for one status line, so a failing strip keeps its fader level with the others. -->
+    <sys:Double x:Key="Strip.StatusHeight">17</sys:Double>
+    <Thickness x:Key="Strip.StatusSpace">0,0,0,17</Thickness>
 
     <!-- Inset of the text inside a DarkCombo (left gutter, right arrow column). EqWindow
          overlays a label on top of the combo's selection text, so both must use this same

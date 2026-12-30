@@ -8,19 +8,17 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
-    <!-- The window's own heading ("Options", "Equalizer - ..."). -->
-    <Style x:Key="DialogTitle" TargetType="TextBlock">
-        <Setter Property="Foreground" Value="{StaticResource Brush.TextPrimary}" />
-        <Setter Property="FontSize" Value="{StaticResource FontSize.Title}" />
-        <Setter Property="FontWeight" Value="Bold" />
-    </Style>
-
     <!-- Heading above a section card ("Audio", "Outputs", "Presets"). -->
     <Style x:Key="DialogSectionTitle" TargetType="TextBlock">
         <Setter Property="Foreground" Value="{StaticResource Brush.TextPrimary}" />
         <Setter Property="FontSize" Value="{StaticResource FontSize.BodyStrong}" />
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="Margin" Value="{StaticResource Gap.SectionLabel}" />
+    </Style>
+
+    <!-- The first one in a dialog. -->
+    <Style x:Key="DialogFirstSectionTitle" TargetType="TextBlock" BasedOn="{StaticResource DialogSectionTitle}">
+        <Setter Property="Margin" Value="{StaticResource Gap.FirstSectionLabel}" />
     </Style>
 
     <!-- Dim label naming one field inside a card ("Source device", "Latency"). -->

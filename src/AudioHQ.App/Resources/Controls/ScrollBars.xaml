@@ -108,6 +108,8 @@
         <Setter Property="VerticalScrollBarVisibility" Value="Auto" />
         <Setter Property="HorizontalScrollBarVisibility" Value="Disabled" />
         <Setter Property="Focusable" Value="False" />
+        <!-- The window's resize edge covers its outer 6px; the scrollbar must stay clear of it. -->
+        <Setter Property="Margin" Value="{StaticResource Gap.RightS}" />
     </Style>
 
 </ResourceDictionary>

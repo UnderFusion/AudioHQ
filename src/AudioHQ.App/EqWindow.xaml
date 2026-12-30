@@ -1,118 +1,19 @@
-<Window x:Class="AudioHQ.App.EqWindow"
+<local:DialogWindow x:Class="AudioHQ.App.EqWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:AudioHQ.App"
         Title="AudioHQ - Equalizer"
-        Background="{StaticResource Brush.Surface}"
-        SizeToContent="WidthAndHeight"
-        WindowStartupLocation="Manual"
-        ResizeMode="NoResize"
-        UseLayoutRounding="True"
-        ShowInTaskbar="False">
+        HeaderTitle="Equalizer"
+        HeaderSubtitle="{Binding Name}"
+        Width="{StaticResource Eq.Width}"
+        MinWidth="{StaticResource Eq.MinWidth}">
     <!-- Same titled cards as Options: bands, low-pass, presets. -->
-    <StackPanel Margin="{StaticResource Inset.L}">
-        <TextBlock Text="{Binding Name, StringFormat='Equalizer - {0}'}"
-                   Style="{StaticResource DialogTitle}" />
-
-        <TextBlock Text="Bands" Style="{StaticResource DialogSectionTitle}" />
-        <Border Style="{StaticResource SectionCard}">
-        <StackPanel>
-        <DockPanel>
-            <CheckBox Content="Enable EQ" DockPanel.Dock="Left" Style="{StaticResource DialogCheckBox}"
-                      IsChecked="{Binding Eq.Enabled}" />
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                <RadioButton Content="3 bands" GroupName="bands" Style="{StaticResource DialogRadioButton}"
-                             IsChecked="{Binding Eq.Is3Band}" />
-                <RadioButton Content="6 bands" GroupName="bands" Style="{StaticResource DialogRadioButton}" Margin="{StaticResource Gap.LeftXl}"
-                             IsChecked="{Binding Eq.Is6Band}" />
-            </StackPanel>
-        </DockPanel>
-
-        <!-- Graphic-EQ graph: faders spread evenly across the width, a green 0 dB baseline
-             aligned to the fader centres, and a response curve drawn behind them. The
-             baseline and curve are rendered in code-behind (see RedrawCurve). -->
-        <Border Style="{StaticResource SectionDivider}" />
-            <Grid x:Name="GraphArea" Width="360" Height="248">
-                <!-- Curve canvas only spans the fader region; the knobs sit below it. -->
-                <Canvas x:Name="CurveCanvas" ClipToBounds="True" IsHitTestVisible="False"
-                        VerticalAlignment="Top" Height="186" />
-                <ItemsControl x:Name="BandItems" ItemsSource="{Binding Eq.Bands}" Background="Transparent">
-                    <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate>
-                            <UniformGrid Rows="1" />
-                        </ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate>
-                            <StackPanel>
-                                <TextBlock Text="{Binding GainText}" TextAlignment="Center"
-                                           Foreground="{StaticResource Brush.TextMuted}" FontSize="{StaticResource FontSize.Small}"
-                                           Height="18" />
-                                <Slider Style="{StaticResource BandFader}"
-                                        Minimum="{x:Static local:EqWindow.MinDb}" Maximum="{x:Static local:EqWindow.MaxDb}" Value="{Binding GainDb}"
-                                        Ticks="12,0,-12,-24,-36"
-                                        ToolTip="Double-click to reset to 0 dB"
-                                        PreviewMouseLeftButtonDown="BandSlider_PreviewMouseLeftButtonDown" />
-                                <TextBlock Text="{Binding Label}" TextAlignment="Center"
-                                           Foreground="{StaticResource Brush.TextPrimary}" FontSize="{StaticResource FontSize.Small}"
-                                           FontWeight="SemiBold" Margin="{StaticResource Gap.TopXs}" />
-                                <!-- Per-band bell width (Q): drag to set how rounded/sharp the
-                                     peak is, double-click resets it. -->
-                                <local:Knob Width="34" Height="34" Margin="{StaticResource Gap.TopS}"
-                                            HorizontalAlignment="Center"
-                                            Minimum="0.3" Maximum="4.0"
-                                            Value="{Binding Q, Mode=TwoWay}" Default="{Binding DefaultQ}"
-                                            ToolTip="Bandwidth (Q) - drag up for a narrower, sharper bell; down for a wider, rounder one. Double-click to reset." />
-                                <TextBlock Text="Q" TextAlignment="Center"
-                                           Foreground="{StaticResource Brush.TextMuted}" FontSize="{StaticResource FontSize.Caption}"
-                                           Margin="{StaticResource Gap.TopXs}" />
-                            </StackPanel>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-            </Grid>
-        </StackPanel>
-        </Border>
-
-        <!-- Bass-only high-cut: pass the deep low end, roll everything above the cutoff off.
-             The right tool for a bass shaker. Applies on top of the peaking bands above. -->
-        <TextBlock Text="Low-pass" Style="{StaticResource DialogSectionTitle}" />
-        <Border Style="{StaticResource SectionCard}">
-            <StackPanel>
-                <DockPanel>
-                    <CheckBox Content="Bass-only (low-pass)" DockPanel.Dock="Left" Style="{StaticResource DialogCheckBox}"
-                              IsChecked="{Binding Eq.LowPassEnabled}"
-                              ToolTip="Cut everything above the cutoff - keep only the low bass for a shaker" />
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right"
-                                IsEnabled="{Binding Eq.LowPassEnabled}">
-                        <RadioButton Content="12 dB/oct" GroupName="slope" Style="{StaticResource DialogRadioButton}"
-                                     IsChecked="{Binding Eq.Is12dB}" />
-                        <RadioButton Content="24 dB/oct" GroupName="slope" Style="{StaticResource DialogRadioButton}" Margin="{StaticResource Gap.LeftXl}"
-                                     IsChecked="{Binding Eq.Is24dB}" />
-                    </StackPanel>
-                </DockPanel>
-                <DockPanel Height="{StaticResource Size.Control}">
-                    <DockPanel.Style>
-                        <Style TargetType="DockPanel">
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding Eq.LowPassEnabled}" Value="False">
-                                    <Setter Property="IsEnabled" Value="False" />
-                                    <Setter Property="Opacity" Value="0.4" />
-                                </DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </DockPanel.Style>
-                    <TextBlock Text="Cutoff" DockPanel.Dock="Left" VerticalAlignment="Center"
-                               Foreground="{StaticResource Brush.TextMuted}" FontSize="{StaticResource FontSize.BodyStrong}" Margin="{StaticResource Gap.RightM}" />
-                    <TextBlock Text="{Binding Eq.LowPassText}" DockPanel.Dock="Right" VerticalAlignment="Center"
-                               Foreground="{StaticResource Brush.TextPrimary}" FontSize="{StaticResource FontSize.BodyStrong}" FontWeight="SemiBold"
-                               Width="54" TextAlignment="Right" />
-                    <Slider Minimum="30" Maximum="500" Value="{Binding Eq.LowPassHz}"
-                            Style="{StaticResource AppSlider}" AutomationProperties.Name="Low-pass cutoff" />
-                </DockPanel>
-            </StackPanel>
-        </Border>
-
+    <!-- The first card takes any extra height, so a taller window means longer band faders. -->
+    <ScrollViewer Style="{StaticResource DialogScrollViewer}">
+    <Grid MinHeight="{Binding ViewportHeight, RelativeSource={RelativeSource AncestorType=ScrollViewer}}">
+    <DockPanel Margin="{StaticResource Inset.Dialog}">
+        <!-- Docked from the bottom up: presets, then low-pass above them. -->
+        <StackPanel DockPanel.Dock="Bottom">
         <!-- Presets: selection loads immediately; Reset reverts unsaved edits to the active preset. -->
         <TextBlock Text="Presets" Style="{StaticResource DialogSectionTitle}" />
         <Border Style="{StaticResource SectionCard}">
@@ -161,9 +62,111 @@
         </DockPanel>
         </StackPanel>
         </Border>
+        </StackPanel>
 
-        <Button Content="Close" Style="{StaticResource DarkButtonAccent}" Click="Close_Click"
-                Width="{StaticResource Size.CloseWidth}" HorizontalAlignment="Right"
-                Margin="{StaticResource Gap.TopXl}" />
-    </StackPanel>
-</Window>
+        <StackPanel DockPanel.Dock="Bottom">
+        <!-- Bass-only high-cut: pass the deep low end, roll everything above the cutoff off.
+             The right tool for a bass shaker. Applies on top of the peaking bands above. -->
+        <TextBlock Text="Low-pass" Style="{StaticResource DialogSectionTitle}" />
+        <Border Style="{StaticResource SectionCard}">
+            <StackPanel>
+                <DockPanel>
+                    <CheckBox Content="Bass-only (low-pass)" DockPanel.Dock="Left" Style="{StaticResource DialogCheckBox}"
+                              IsChecked="{Binding Eq.LowPassEnabled}"
+                              ToolTip="Cut everything above the cutoff - keep only the low bass for a shaker" />
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right"
+                                IsEnabled="{Binding Eq.LowPassEnabled}">
+                        <RadioButton Content="12 dB/oct" GroupName="slope" Style="{StaticResource DialogRadioButton}"
+                                     IsChecked="{Binding Eq.Is12dB}" />
+                        <RadioButton Content="24 dB/oct" GroupName="slope" Style="{StaticResource DialogRadioButton}" Margin="{StaticResource Gap.LeftXl}"
+                                     IsChecked="{Binding Eq.Is24dB}" />
+                    </StackPanel>
+                </DockPanel>
+                <DockPanel Height="{StaticResource Size.Control}">
+                    <DockPanel.Style>
+                        <Style TargetType="DockPanel">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Eq.LowPassEnabled}" Value="False">
+                                    <Setter Property="IsEnabled" Value="False" />
+                                    <Setter Property="Opacity" Value="0.4" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </DockPanel.Style>
+                    <TextBlock Text="Cutoff" DockPanel.Dock="Left" VerticalAlignment="Center"
+                               Foreground="{StaticResource Brush.TextMuted}" FontSize="{StaticResource FontSize.BodyStrong}" Margin="{StaticResource Gap.RightM}" />
+                    <TextBlock Text="{Binding Eq.LowPassText}" DockPanel.Dock="Right" VerticalAlignment="Center"
+                               Foreground="{StaticResource Brush.TextPrimary}" FontSize="{StaticResource FontSize.BodyStrong}" FontWeight="SemiBold"
+                               Width="54" TextAlignment="Right" />
+                    <Slider Minimum="30" Maximum="500" Value="{Binding Eq.LowPassHz}"
+                            Style="{StaticResource AppSlider}" AutomationProperties.Name="Low-pass cutoff" />
+                </DockPanel>
+            </StackPanel>
+        </Border>
+        </StackPanel>
+
+        <TextBlock DockPanel.Dock="Top" Text="Bands" Style="{StaticResource DialogFirstSectionTitle}" />
+        <Border Style="{StaticResource SectionCard}">
+        <DockPanel>
+        <DockPanel DockPanel.Dock="Top">
+            <CheckBox Content="Enable EQ" DockPanel.Dock="Left" Style="{StaticResource DialogCheckBox}"
+                      IsChecked="{Binding Eq.Enabled}" />
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <RadioButton Content="3 bands" GroupName="bands" Style="{StaticResource DialogRadioButton}"
+                             IsChecked="{Binding Eq.Is3Band}" />
+                <RadioButton Content="6 bands" GroupName="bands" Style="{StaticResource DialogRadioButton}" Margin="{StaticResource Gap.LeftXl}"
+                             IsChecked="{Binding Eq.Is6Band}" />
+            </StackPanel>
+        </DockPanel>
+
+        <!-- Graphic-EQ graph: faders spread evenly across the width, a green 0 dB baseline
+             aligned to the fader centres, and a response curve drawn behind them. The
+             baseline and curve are rendered in code-behind (see RedrawCurve). -->
+        <Border DockPanel.Dock="Top" Style="{StaticResource SectionDivider}" />
+            <Grid x:Name="GraphArea" MinHeight="248">
+                <!-- Curve canvas only spans the fader region; the knobs sit below it. -->
+                <Canvas x:Name="CurveCanvas" ClipToBounds="True" IsHitTestVisible="False"
+                        Margin="0,0,0,62" />
+                <ItemsControl x:Name="BandItems" ItemsSource="{Binding Eq.Bands}" Background="Transparent">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <UniformGrid Rows="1" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Top" Text="{Binding GainText}" TextAlignment="Center"
+                                           Foreground="{StaticResource Brush.TextMuted}" FontSize="{StaticResource FontSize.Small}"
+                                           Height="18" />
+                                <StackPanel DockPanel.Dock="Bottom">
+                                    <TextBlock Text="{Binding Label}" TextAlignment="Center"
+                                               Foreground="{StaticResource Brush.TextPrimary}" FontSize="{StaticResource FontSize.Small}"
+                                               FontWeight="SemiBold" Margin="{StaticResource Gap.TopXs}" />
+                                    <!-- Per-band bell width (Q): drag to set how rounded/sharp the
+                                         peak is, double-click resets it. -->
+                                    <local:Knob Width="34" Height="34" Margin="{StaticResource Gap.TopS}"
+                                                HorizontalAlignment="Center"
+                                                Minimum="0.3" Maximum="4.0"
+                                                Value="{Binding Q, Mode=TwoWay}" Default="{Binding DefaultQ}"
+                                                ToolTip="Bandwidth (Q) - drag up for a narrower, sharper bell; down for a wider, rounder one. Double-click to reset." />
+                                    <TextBlock Text="Q" TextAlignment="Center"
+                                               Foreground="{StaticResource Brush.TextMuted}" FontSize="{StaticResource FontSize.Caption}"
+                                               Margin="{StaticResource Gap.TopXs}" />
+                                </StackPanel>
+                                <Slider Style="{StaticResource BandFader}"
+                                        Minimum="{x:Static local:EqWindow.MinDb}" Maximum="{x:Static local:EqWindow.MaxDb}" Value="{Binding GainDb}"
+                                        Ticks="12,0,-12,-24,-36"
+                                        ToolTip="Double-click to reset to 0 dB"
+                                        PreviewMouseLeftButtonDown="BandSlider_PreviewMouseLeftButtonDown" />
+                            </DockPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </Grid>
+        </DockPanel>
+        </Border>
+    </DockPanel>
+    </Grid>
+    </ScrollViewer>
+</local:DialogWindow>

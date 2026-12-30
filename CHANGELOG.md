@@ -3,6 +3,16 @@
 All notable changes to AudioHQ. One entry per version bump
 (see the repository versioning conventions - patch bump on every edit batch).
 
+## 0.6.2 - 2026-12-31
+
+- Every window has its own header in the app's style instead of the Windows title bar. The main
+  one also holds Scenes and Options, so the separate title row is gone.
+- Options has a new Appearance section with two header looks: Seamless (default) and Raised bar.
+- An open hand marks everything that can be dragged, and it closes while a window moves.
+- Every window can be resized. Strips and faders grow with the main window, the equalizer graph
+  with its window, and dialogs scroll when they are too small. The main window's size is saved.
+- Dialogs no longer repeat the Close button at the bottom.
+
 ## 0.6.1 - 2026-12-31
 
 - An oversized log left by a version before 0.5.40 is now deleted instead of being kept as

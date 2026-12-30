@@ -24,6 +24,12 @@
     <!-- Groove a vertical fader runs in; reads on both the channel and the master card. -->
     <SolidColorBrush x:Key="Brush.FaderRail" po:Freeze="True" Color="{StaticResource Color.ScrollTrack}" />
 
+    <!-- One app in the mixer list: darker than the panel around it. The detached mixer has no
+         panel and overrides this with a raised row, so read it through DynamicResource. -->
+    <SolidColorBrush x:Key="Brush.AppRow" po:Freeze="True" Color="{StaticResource Color.Background}" />
+    <!-- Thin frame Windows draws around our windows. -->
+    <SolidColorBrush x:Key="Brush.WindowBorder" po:Freeze="True" Color="{StaticResource Color.Control}" />
+
     <!-- Text -->
     <SolidColorBrush x:Key="Brush.TextPrimary" po:Freeze="True" Color="{StaticResource Color.TextPrimary}" />
     <SolidColorBrush x:Key="Brush.TextMuted" po:Freeze="True" Color="{StaticResource Color.TextMuted}" />

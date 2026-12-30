@@ -59,6 +59,14 @@ public sealed class MixerSettings
     public double? MainWindowLeft { get; set; }
     public double? MainWindowTop { get; set; }
 
+    // Main-window size, saved only after the user resized it: null keeps the automatic size.
+    // The width leaves out the app-mixer panel, which opens and closes on its own.
+    public double? MainWindowWidth { get; set; }
+    public double? MainWindowHeight { get; set; }
+
+    // Window header look: false = seamless (default), true = a raised bar.
+    public bool RaisedHeader { get; set; }
+
     // App-wide saved EQ presets (shared across channels).
     public List<EqPreset> EqPresets { get; set; } = new();
 

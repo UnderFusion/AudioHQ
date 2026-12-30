@@ -1,4 +1,4 @@
-<Window x:Class="AudioHQ.App.MainWindow"
+<local:AppWindow x:Class="AudioHQ.App.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
@@ -7,12 +7,12 @@
         xmlns:local="clr-namespace:AudioHQ.App"
         mc:Ignorable="d"
         Title="AudioHQ"
-        Background="{StaticResource Brush.Surface}"
+        HeaderTitle="AudioHQ"
+        IsPrimary="True"
         SizeToContent="Width"
-        Height="440"
-        WindowStartupLocation="CenterScreen"
-        ResizeMode="CanMinimize">
-    <Window.Resources>
+        MinHeight="{StaticResource Main.MinHeight}"
+        WindowStartupLocation="CenterScreen">
+    <local:AppWindow.Resources>
         <DataTemplate x:Key="AppMixerRowTemplate">
             <!-- Row: drop target; pinned rows get a faint blue tint. -->
             <Border Tag="AppRow" CornerRadius="{StaticResource Radius.Lg}" Padding="{StaticResource AppMixerRowPadding}"
@@ -21,7 +21,7 @@
                     AllowDrop="True" Drop="AppRow_Drop" DragOver="AppRow_DragOver">
                 <Border.Style>
                     <Style TargetType="Border">
-                        <Setter Property="Background" Value="{StaticResource Brush.Surface}" />
+                        <Setter Property="Background" Value="{DynamicResource Brush.AppRow}" />
                         <Style.Triggers>
                             <DataTrigger Binding="{Binding IsPinned}" Value="True">
                                 <Setter Property="Background" Value="{StaticResource Brush.InfoBubble}" />
@@ -43,7 +43,7 @@
                     <!-- Left column: drag handle only. -->
                     <Border Grid.Column="0" Grid.RowSpan="2" Background="Transparent"
                             Margin="0,0,6,0"
-                            Cursor="SizeAll" ToolTip="Drag to reorder"
+                            Cursor="{x:Static local:AppCursors.Grab}" ToolTip="Drag to reorder"
                             MouseLeftButtonDown="AppRow_DragStart">
                         <Canvas Width="14" Height="18"
                                 HorizontalAlignment="Center" VerticalAlignment="Center">
@@ -87,13 +87,13 @@
         <DataTemplate x:Key="ChannelStripTemplate">
             <Border Style="{StaticResource StripCard}" AllowDrop="True"
                     Drop="Channel_Drop" DragOver="Channel_DragOver">
-                <StackPanel>
+                <DockPanel>
                     <!-- Header zone: grip + remove on top, name (or rename box) below. -->
-                    <Grid Height="46">
+                    <Grid DockPanel.Dock="Top" Height="46">
                         <DockPanel VerticalAlignment="Top" Height="16">
                             <TextBlock Text="&#x2630;" DockPanel.Dock="Left"
                                        Foreground="{StaticResource Brush.TextMuted}"
-                                       FontSize="{StaticResource FontSize.Body}" Cursor="SizeAll" ToolTip="Drag to reorder"
+                                       FontSize="{StaticResource FontSize.Body}" Cursor="{x:Static local:AppCursors.Grab}" ToolTip="Drag to reorder"
                                        MouseLeftButtonDown="Grip_MouseLeftButtonDown" />
                             <Button Content="&#x2715;" DockPanel.Dock="Right"
                                     Style="{StaticResource IconButton}" Width="16" Height="16"
@@ -141,7 +141,7 @@
                     </Grid>
                     <!-- Controls zone: ON/OFF toggle, then the EQ toggle with a gear
                          at the right edge that opens the EQ editor. -->
-                    <StackPanel Style="{StaticResource ControlsZone}">
+                    <StackPanel DockPanel.Dock="Top" Style="{StaticResource ControlsZone}">
                         <ToggleButton Tag="{StaticResource Brush.AccentPositive}"
                                       IsChecked="{Binding IsActive}">
                             <ToggleButton.Style>
@@ -166,39 +166,56 @@
                                     Width="{StaticResource Pill.EndWidth}" Click="ChannelEq_Click" AutomationProperties.Name="Open the EQ editor" />
                         </Grid>
                     </StackPanel>
-                    <!-- Fader zone: double-click anywhere here resets gain to 100%. -->
-                    <StackPanel PreviewMouseLeftButtonDown="FaderZone_PreviewMouseLeftButtonDown">
+                    <TextBlock DockPanel.Dock="Bottom" Text="{Binding Status}" Foreground="{StaticResource Brush.AccentNegative}"
+                               FontSize="{StaticResource FontSize.Small}" TextWrapping="Wrap" TextAlignment="Center"
+                               MinHeight="{StaticResource Strip.StatusHeight}" Padding="{StaticResource Gap.TopXs}" />
+                    <TextBlock DockPanel.Dock="Bottom" Text="{Binding GainPercent}" HorizontalAlignment="Center"
+                               FontSize="{StaticResource FontSize.BodyStrong}" FontWeight="Bold"
+                               Foreground="{Binding Gain, Converter={StaticResource GainToBrush}}" />
+                    <!-- Fader zone: takes the rest of the height. Double-click anywhere here resets
+                         gain to 100%. -->
+                    <Border Background="Transparent" PreviewMouseLeftButtonDown="FaderZone_PreviewMouseLeftButtonDown">
                         <Grid HorizontalAlignment="Center">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="24" />
                                 <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="24" />
                             </Grid.ColumnDefinitions>
                             <local:LevelBar Grid.Column="0" Style="{StaticResource StripMeter}" Level="{Binding Meter.Level}"
                                             Visibility="{Binding DataContext.Tools.ShowLevelMeters, Converter={StaticResource BoolToVis},
                                                          RelativeSource={RelativeSource AncestorType=Window}}" />
-                            <!-- Solid 100% (unity) reference line behind the fader. -->
-                            <Rectangle Grid.Column="1" Width="30" Height="2" Fill="{StaticResource Brush.AccentPositive}"
-                                       VerticalAlignment="Top" HorizontalAlignment="Center" Margin="0,68,0,0"
-                                       IsHitTestVisible="False" />
+                            <!-- 0-150% range: 100% sits a third of the way down. -->
+                            <local:FaderScale Grid.Column="1" Margin="{StaticResource Fader.Margin}" IsHitTestVisible="False">
+                                <Rectangle Style="{StaticResource UnityLine}" local:FaderScale.At="0.3333" />
+                            </local:FaderScale>
                             <Slider Grid.Column="1" Style="{StaticResource Fader}" Minimum="{x:Static local:MixerSettingsSanitizer.MinGain}" Maximum="{x:Static local:MixerSettingsSanitizer.MaxGain}"
                                     Ticks="0.5,1.5" Value="{Binding Gain, Mode=TwoWay}" />
-                            <Canvas Grid.Column="2" Width="24" Height="170" Margin="2,10,0,4">
-                                <TextBlock Style="{StaticResource ScaleLabel}" Text="150" Canvas.Top="0" />
-                                <TextBlock Style="{StaticResource ScaleLabel}" Text="100" Canvas.Top="52" />
-                                <TextBlock Style="{StaticResource ScaleLabel}" Text="50" Canvas.Top="105" />
-                            </Canvas>
+                            <local:FaderScale Grid.Column="2" Margin="{StaticResource Fader.LabelMargin}">
+                                <TextBlock Style="{StaticResource ScaleLabel}" Text="150" />
+                                <TextBlock Style="{StaticResource ScaleLabel}" Text="100" local:FaderScale.At="0.3333" />
+                                <TextBlock Style="{StaticResource ScaleLabel}" Text="50" local:FaderScale.At="0.6667" />
+                            </local:FaderScale>
                         </Grid>
-                        <TextBlock Text="{Binding GainPercent}" HorizontalAlignment="Center"
-                                   FontSize="{StaticResource FontSize.BodyStrong}" FontWeight="Bold"
-                                   Foreground="{Binding Gain, Converter={StaticResource GainToBrush}}" />
-                        <TextBlock Text="{Binding Status}" Foreground="{StaticResource Brush.AccentNegative}"
-                                   FontSize="{StaticResource FontSize.Small}" TextWrapping="Wrap" TextAlignment="Center" Margin="0,4,0,0" />
-                    </StackPanel>
-                </StackPanel>
+                    </Border>
+                </DockPanel>
             </Border>
         </DataTemplate>
-    </Window.Resources>
+    </local:AppWindow.Resources>
+    <local:AppWindow.HeaderActions>
+        <StackPanel Orientation="Horizontal">
+            <Button x:Name="ScenesButton" Style="{StaticResource HeaderButton}" Click="Scenes_Click"
+                    ToolTip="Scenes - save and switch the whole mix" AutomationProperties.Name="Scenes">
+                <!-- Stacked layers: a saved mix is a layer of the whole mixer. -->
+                <Path Style="{StaticResource HeaderGlyphFilled}"
+                      Data="M12,3 L21,8 L12,13 L3,8 Z M3,11 L12,16 L21,11 L21,13.5 L12,18.5 L3,13.5 Z" />
+            </Button>
+            <Button x:Name="OptionsButton" Style="{StaticResource HeaderButton}" Click="Options_Click"
+                    ToolTip="Options - audio, look, startup &amp; updates" AutomationProperties.Name="Options">
+                <Path Style="{StaticResource HeaderGlyphFilled}"
+                      Data="M11.078 2.25c-.917 0-1.699.663-1.85 1.567L9.05 4.889c-.02.12-.115.26-.297.348a7.493 7.493 0 0 0-.986.57c-.166.115-.334.126-.45.083L6.3 6.166a1.875 1.875 0 0 0-2.282.819l-.922 1.597a1.875 1.875 0 0 0 .432 2.385l.84.692c.095.078.17.229.154.43a7.598 7.598 0 0 0 0 1.139c.015.2-.059.352-.153.43l-.841.692a1.875 1.875 0 0 0-.432 2.385l.922 1.597a1.875 1.875 0 0 0 2.282.818l1.019-.382c.115-.043.283-.031.45.082.312.214.641.405.985.57.182.088.277.228.297.35l.178 1.071c.151.904.933 1.567 1.85 1.567h1.844c.916 0 1.699-.663 1.85-1.567l.178-1.072c.02-.12.114-.26.297-.349.344-.165.673-.356.985-.57.167-.114.335-.125.45-.082l1.02.382a1.875 1.875 0 0 0 2.28-.819l.923-1.597a1.875 1.875 0 0 0-.432-2.385l-.84-.692c-.095-.078-.17-.229-.154-.43a7.614 7.614 0 0 0 0-1.139c-.016-.2.059-.352.153-.43l.84-.692c.708-.582.891-1.59.433-2.385l-.922-1.597a1.875 1.875 0 0 0-2.282-.818l-1.02.382c-.114.043-.282.031-.449-.083a7.49 7.49 0 0 0-.985-.57c-.183-.087-.277-.227-.297-.348l-.179-1.072a1.875 1.875 0 0 0-1.85-1.567h-1.843zM12 15.75a3.75 3.75 0 1 0 0-7.5 3.75 3.75 0 0 0 0 7.5z" />
+            </Button>
+        </StackPanel>
+    </local:AppWindow.HeaderActions>
     <DockPanel>
         <!-- LEFT: collapsible per-app volume mixer, slid in/out with the chevron rail.
              Bound to its own AppMixerViewModel (DataContext set in code-behind). -->
@@ -233,37 +250,18 @@
             <Border x:Name="AppPanel" DockPanel.Dock="Left" Width="0" ClipToBounds="True"
                     Background="{StaticResource Brush.SurfaceRaised}" CornerRadius="{StaticResource Radius.Card}"
                     Margin="{StaticResource AppMixerPanelClosedMargin}">
-                <Grid Width="{StaticResource AppMixerContentWidth}" Margin="{StaticResource AppMixerContentMargin}">
+                <Grid x:Name="AppMixerContent" Width="{StaticResource AppMixerContentWidth}" Margin="{StaticResource AppMixerContentMargin}">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
-                    <Grid Grid.Row="0" Margin="{StaticResource AppMixerStackGap}">
+                    <!-- Hidden while detached: that window has its own header. -->
+                    <Grid x:Name="AppMixerHeader" Grid.Row="0" Margin="{StaticResource AppMixerStackGap}">
                         <TextBlock Text="MIXER" Foreground="{StaticResource Brush.TextPrimary}" FontSize="{StaticResource FontSize.Body}"
                                    FontWeight="SemiBold" VerticalAlignment="Center" />
-                        <Button x:Name="AppMixerDockButton" HorizontalAlignment="Right"
-                                Style="{StaticResource IconButton}" Width="22" Height="22"
-                                ToolTip="Detach mixer" Click="AppMixerDock_Click">
-                            <Grid Width="16" Height="14">
-                                <!-- Detach action: dim outlined panel with a left-pointing arrow. -->
-                                <Canvas x:Name="AppMixerDetachIcon" Width="16" Height="14" Opacity="0.7">
-                                    <Path Data="M2 1 H14 A1 1 0 0 1 15 2 V12 A1 1 0 0 1 14 13 H2 A1 1 0 0 1 1 12 V2 A1 1 0 0 1 2 1 Z M5 1 V13"
-                                          Stroke="{StaticResource Brush.TextMuted}" StrokeThickness="1.5"
-                                          StrokeLineJoin="Round" Fill="Transparent" />
-                                    <Path Data="M11 4 L8 7 L11 10" Stroke="{StaticResource Brush.TextMuted}"
-                                          StrokeThickness="2" StrokeStartLineCap="Round"
-                                          StrokeEndLineCap="Round" StrokeLineJoin="Round" />
-                                </Canvas>
-                                <!-- Attach action: bright filled panel with a right-pointing arrow. -->
-                                <Canvas x:Name="AppMixerAttachIcon" Width="16" Height="14" Visibility="Collapsed">
-                                    <Path Data="M2 1 H14 A1 1 0 0 1 15 2 V12 A1 1 0 0 1 14 13 H2 A1 1 0 0 1 1 12 V2 A1 1 0 0 1 2 1 Z"
-                                          Fill="{StaticResource Brush.TextPrimary}" />
-                                    <Path Data="M5 1 V13" Stroke="{StaticResource Brush.SurfaceRaised}" StrokeThickness="1.5" />
-                                    <Path Data="M8 4 L11 7 L8 10" Stroke="{StaticResource Brush.SurfaceRaised}"
-                                          StrokeThickness="2" StrokeStartLineCap="Round"
-                                          StrokeEndLineCap="Round" StrokeLineJoin="Round" />
-                                </Canvas>
-                            </Grid>
+                        <Button HorizontalAlignment="Right" Style="{StaticResource IconButton}" Width="22" Height="22"
+                                ToolTip="Detach mixer" AutomationProperties.Name="Detach mixer" Click="AppMixerDock_Click">
+                            <Path Style="{StaticResource HeaderGlyph}" Data="{StaticResource Icon.DetachMixer}" Width="16" Height="14" />
                         </Button>
                     </Grid>
                     <!-- App rows: pin + drag-handle on the left, icon, name, vol%, mute. -->
@@ -301,38 +299,9 @@
 
         <!-- MAIN: source master + output strips (unchanged). -->
         <DockPanel Margin="{StaticResource MainContentMargin}">
-        <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12">
-            <!-- Title row: AudioHQ label left, options gear right. -->
-            <Grid>
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <TextBlock Text="AudioHQ" Foreground="{StaticResource Brush.TextPrimary}" FontSize="{StaticResource FontSize.Header}" FontWeight="Bold"
-                               VerticalAlignment="Center" />
-                    <TextBlock x:Name="VersionText" Foreground="{StaticResource Brush.TextMuted}" FontSize="{StaticResource FontSize.Body}"
-                               VerticalAlignment="Center" Margin="6,3,0,0" />
-                </StackPanel>
-                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                <Button x:Name="ScenesButton" VerticalAlignment="Center"
-                        Style="{StaticResource IconButton}" Width="26" Height="26"
-                        ToolTip="Scenes - save and switch the whole mix" Click="Scenes_Click"
-                        AutomationProperties.Name="Scenes">
-                    <!-- Stacked layers: a saved mix is a layer of the whole mixer. -->
-                    <Path Width="{StaticResource Size.Glyph}" Height="{StaticResource Size.Glyph}" Stretch="Uniform"
-                          Fill="{StaticResource Brush.TextMuted}"
-                          Data="M12,3 L21,8 L12,13 L3,8 Z M3,11 L12,16 L21,11 L21,13.5 L12,18.5 L3,13.5 Z" />
-                </Button>
-                <Button x:Name="OptionsButton" VerticalAlignment="Center"
-                        Style="{StaticResource IconButton}" Width="26" Height="26"
-                        ToolTip="Options - audio, startup &amp; updates" Click="Options_Click"
-                        AutomationProperties.Name="Options">
-                    <Path Width="{StaticResource Size.Glyph}" Height="{StaticResource Size.Glyph}" Stretch="Uniform"
-                          Fill="{StaticResource Brush.TextMuted}"
-                          Data="M11.078 2.25c-.917 0-1.699.663-1.85 1.567L9.05 4.889c-.02.12-.115.26-.297.348a7.493 7.493 0 0 0-.986.57c-.166.115-.334.126-.45.083L6.3 6.166a1.875 1.875 0 0 0-2.282.819l-.922 1.597a1.875 1.875 0 0 0 .432 2.385l.84.692c.095.078.17.229.154.43a7.598 7.598 0 0 0 0 1.139c.015.2-.059.352-.153.43l-.841.692a1.875 1.875 0 0 0-.432 2.385l.922 1.597a1.875 1.875 0 0 0 2.282.818l1.019-.382c.115-.043.283-.031.45.082.312.214.641.405.985.57.182.088.277.228.297.35l.178 1.071c.151.904.933 1.567 1.85 1.567h1.844c.916 0 1.699-.663 1.85-1.567l.178-1.072c.02-.12.114-.26.297-.349.344-.165.673-.356.985-.57.167-.114.335-.125.45-.082l1.02.382a1.875 1.875 0 0 0 2.28-.819l.923-1.597a1.875 1.875 0 0 0-.432-2.385l-.84-.692c-.095-.078-.17-.229-.154-.43a7.614 7.614 0 0 0 0-1.139c-.016-.2.059-.352.153-.43l.84-.692c.708-.582.891-1.59.433-2.385l-.922-1.597a1.875 1.875 0 0 0-2.282-.818l-1.02.382c-.114.043-.282.031-.449-.083a7.49 7.49 0 0 0-.985-.57c-.183-.087-.277-.227-.297-.348l-.179-1.072a1.875 1.875 0 0 0-1.85-1.567h-1.843zM12 15.75a3.75 3.75 0 1 0 0-7.5 3.75 3.75 0 0 0 0 7.5z" />
-                </Button>
-                </StackPanel>
-            </Grid>
             <!-- Status notification: a self-dismissing toast (X to close). Blue frame for
                  informational notices (source switched/restored), red for failures. -->
-            <Border CornerRadius="{StaticResource Radius.Lg}" Padding="10,7" Margin="0,6,0,0" BorderThickness="1">
+            <Border DockPanel.Dock="Top" CornerRadius="{StaticResource Radius.Lg}" Padding="10,7" Margin="{StaticResource Gap.BottomM}" BorderThickness="1">
                 <Border.Style>
                     <Style TargetType="Border">
                         <Setter Property="Background" Value="{StaticResource Brush.InfoBubble}" />
@@ -364,9 +333,11 @@
                             ToolTip="Dismiss" Command="{Binding DismissStatusCommand}" />
                 </Grid>
             </Border>
-        </StackPanel>
 
-        <Grid>
+        <!-- StripArea is the space there is; the row inside it is as wide as MixerWindowSizer
+             makes it, centred once the strips have reached their widest. -->
+        <Grid x:Name="StripArea">
+        <Grid HorizontalAlignment="Center">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
@@ -374,10 +345,10 @@
             </Grid.ColumnDefinitions>
             <local:MasterStripControl Grid.Column="0" />
 
-            <!-- Output strips: scrolls horizontally beyond 12; window auto-grows up to 12. -->
-            <ScrollViewer Grid.Column="1" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled"
-                          MaxWidth="1488">
-                <ItemsControl ItemsSource="{Binding Channels}" ItemTemplate="{StaticResource ChannelStripTemplate}">
+            <!-- Output strips: scroll sideways when they do not fit the row. -->
+            <ScrollViewer x:Name="StripScroller" Grid.Column="1" HorizontalScrollBarVisibility="Auto"
+                          VerticalScrollBarVisibility="Disabled" Focusable="False">
+                <ItemsControl x:Name="StripItems" ItemsSource="{Binding Channels}" ItemTemplate="{StaticResource ChannelStripTemplate}">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
                             <StackPanel Orientation="Horizontal" />
@@ -393,6 +364,7 @@
                         Click="AddChannel_Click" />
             </Border>
         </Grid>
+        </Grid>
         </DockPanel>
     </DockPanel>
-</Window>
+</local:AppWindow>

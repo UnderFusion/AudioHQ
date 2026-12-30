@@ -48,6 +48,7 @@ public sealed class MixerViewModel : ViewModelBase, IDisposable
     public MixerMasterViewModel Master => _master;
     public UpdateViewModel Updates { get; }
     public PlaybackToolsViewModel Tools { get; }
+    public AppearanceViewModel Appearance { get; }
 
     /// <summary>Saved mixes (Scenes window, tray submenu, hotkeys).</summary>
     public SceneStore Scenes { get; }
@@ -82,6 +83,7 @@ public sealed class MixerViewModel : ViewModelBase, IDisposable
         _selectedLatency = LatencyPresets.FirstOrDefault(p => p.Ms == _settings.LatencyMs)
                            ?? LatencyPresets[1];
         _trayOptions = new MixerTrayOptionsViewModel(_settings, Save);
+        Appearance = new AppearanceViewModel(_settings, Save);
         _channelCollection = new MixerChannelCollectionViewModel(
             _engine,
             Sources,

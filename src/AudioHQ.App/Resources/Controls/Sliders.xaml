@@ -56,12 +56,12 @@
         <Setter Property="Template" Value="{StaticResource VerticalFaderTemplate}" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="Orientation" Value="Vertical" />
-        <Setter Property="Height" Value="170" />
+        <Setter Property="MinHeight" Value="{StaticResource Fader.MinHeight}" />
         <Setter Property="Width" Value="30" />
         <!-- No dotted keyboard-focus rectangle around the track. -->
         <Setter Property="FocusVisualStyle" Value="{x:Null}" />
         <Setter Property="HorizontalAlignment" Value="Center" />
-        <Setter Property="Margin" Value="0,10,0,4" />
+        <Setter Property="Margin" Value="{StaticResource Fader.Margin}" />
         <!-- Threshold ticks; per-slider Ticks set where the strip is declared. -->
         <Setter Property="TickPlacement" Value="Both" />
         <Setter Property="IsSnapToTickEnabled" Value="False" />
@@ -71,18 +71,22 @@
 
     <!-- EQ band fader: the graph around it owns its height and spacing. -->
     <Style x:Key="BandFader" TargetType="Slider" BasedOn="{StaticResource Fader}">
-        <Setter Property="Height" Value="150" />
+        <Setter Property="MinHeight" Value="150" />
         <Setter Property="Margin" Value="0" />
     </Style>
 
     <!-- Level meter left of a strip fader, spanning the fader's track. -->
     <Style x:Key="StripMeter" TargetType="local:LevelBar">
         <Setter Property="Width" Value="{StaticResource Meter.Width}" />
-        <Setter Property="Height" Value="{StaticResource Meter.Height}" />
         <Setter Property="Margin" Value="{StaticResource Meter.Margin}" />
         <Setter Property="HorizontalAlignment" Value="Center" />
-        <Setter Property="VerticalAlignment" Value="Top" />
         <Setter Property="IsHitTestVisible" Value="False" />
+    </Style>
+
+    <!-- Green line behind a fader at 100%. -->
+    <Style x:Key="UnityLine" TargetType="Rectangle">
+        <Setter Property="Height" Value="2" />
+        <Setter Property="Fill" Value="{StaticResource Brush.AccentPositive}" />
     </Style>
 
     <!-- Small numeral printed beside a fader tick (the "numbers" on the scale). -->

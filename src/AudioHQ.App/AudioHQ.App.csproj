@@ -28,6 +28,7 @@
     <!-- Embedded in the exe so the tray loads it from a resource stream - no file
          needs to sit next to the exe (keeps the portable build a single file). -->
     <EmbeddedResource Include="app.ico" />
+    <Resource Include="Resources\Cursors\*.cur" />
     <InternalsVisibleTo Include="AudioHQ.Tests" />
   </ItemGroup>
 

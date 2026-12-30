@@ -10,7 +10,7 @@ using AudioHQ.Core;
 
 namespace AudioHQ.App;
 
-public partial class MainWindow : Window
+public partial class MainWindow : AppWindow
 {
     private MixerViewModel? _viewModel;
     private AppMixerViewModel? _appMixer;
@@ -18,6 +18,17 @@ public partial class MainWindow : Window
     private AppPanelAnimator? _appPanelAnimator;
     private AppRowDragController? _appRowDrag;
     private AppMixerDockController? _appMixerDock;
+    private MixerWindowSizer? _sizer;
+
+    public static readonly DependencyProperty StripWidthProperty = DependencyProperty.Register(
+        nameof(StripWidth), typeof(double), typeof(MainWindow), new PropertyMetadata(double.NaN));
+
+    /// <summary>Width of every strip card, set by <see cref="MixerWindowSizer"/>.</summary>
+    public double StripWidth
+    {
+        get => (double)GetValue(StripWidthProperty);
+        set => SetValue(StripWidthProperty, value);
+    }
 
     public bool LaunchMinimized => _viewModel?.TrayOptions.LaunchMinimized == true;
 
@@ -28,12 +39,15 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         Title = $"AudioHQ v{AppVersion.Display}";
-        VersionText.Text = $"v{AppVersion.Display}";
+        HeaderSubtitle = $"v{AppVersion.Display}";
 
         try
         {
             _viewModel = new MixerViewModel();
             DataContext = _viewModel;
+            _sizer = new MixerWindowSizer(this, _viewModel.Settings);
+            HeaderTheme.Changed += _sizer.HeaderChanged;
+            _viewModel.Channels.CollectionChanged += (_, _) => _sizer.UpdateStrips();
             RestoreWindowPosition();
 
             // Per-app mixer lives in its own view model, bound to the left panel only.
@@ -116,10 +130,11 @@ public partial class MainWindow : Window
     {
         if (_viewModel is null) return;
         WindowPositionPersistence.Save(this, _viewModel.Settings);
+        _sizer?.Save(_viewModel.Settings);
         _viewModel.SaveSettings();
     }
 
-    private void AppMixerDock_Click(object sender, RoutedEventArgs e) => _appMixerDock?.Toggle();
+    private void AppMixerDock_Click(object sender, RoutedEventArgs e) => _appMixerDock?.Detach();
 
     // Drag-reorder an app row. The drag handle (bottom-left of each row) starts the drag;
     // a ghost adorner follows the cursor and the source row is dimmed while dragging.
@@ -273,6 +288,9 @@ public partial class MainWindow : Window
         menu.IsOpen = true;
     }
 
+    protected override void OnUserResized(bool widthChanged, bool heightChanged) =>
+        _sizer?.UserResized(widthChanged, heightChanged);
+
     protected override void OnDeactivated(EventArgs e)
     {
         // Losing focus is a natural checkpoint: the user may not touch the app again before
@@ -292,6 +310,7 @@ public partial class MainWindow : Window
 
     protected override void OnClosed(EventArgs e)
     {
+        if (_sizer is not null) HeaderTheme.Changed -= _sizer.HeaderChanged;
         _appMixerDock?.CloseFloating();
         _traySync?.Dispose();
         _appMixer?.Dispose();

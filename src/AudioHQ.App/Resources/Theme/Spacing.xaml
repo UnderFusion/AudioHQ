@@ -25,38 +25,54 @@
     <sys:Double x:Key="Stroke.KnobRim">1.5</sys:Double>
     <sys:Double x:Key="Stroke.KnobPointer">2.5</sys:Double>
     <sys:Double x:Key="Stroke.EqCurve">2</sys:Double>
-    <!-- Strip level meter: as tall as the fader's track, starting where the track does. -->
+    <sys:Double x:Key="Stroke.HeaderGlyph">1.5</sys:Double>
+    <!-- Strip level meter: spans the travel of the fader's thumb centre (Fader.Margin plus half
+         a thumb), so both read on the same scale. -->
     <sys:Double x:Key="Meter.Width">4</sys:Double>
-    <sys:Double x:Key="Meter.Height">158</sys:Double>
-    <Thickness x:Key="Meter.Margin">0,16,0,0</Thickness>
+    <Thickness x:Key="Meter.Margin">0,16,0,10</Thickness>
     <sys:Double x:Key="Options.DelayNameWidth">120</sys:Double>
     <sys:Double x:Key="Options.DelayValueWidth">46</sys:Double>
-    <sys:Double x:Key="Options.ContentWidth">372</sys:Double>
-    <sys:Double x:Key="Options.TitleBarAllowance">48</sys:Double>
+    <!-- Dialog windows: starting width, the narrowest their rows still fit in, and the space
+         a full-height dialog leaves on screen. -->
+    <sys:Double x:Key="Options.Width">420</sys:Double>
+    <sys:Double x:Key="Options.MinWidth">380</sys:Double>
+    <sys:Double x:Key="Eq.Width">444</sys:Double>
+    <sys:Double x:Key="Eq.MinWidth">420</sys:Double>
+    <sys:Double x:Key="Scenes.Width">488</sys:Double>
+    <sys:Double x:Key="Scenes.MinWidth">440</sys:Double>
+    <sys:Double x:Key="Dialog.MinHeight">240</sys:Double>
+    <sys:Double x:Key="Dialog.ScreenGap">24</sys:Double>
     <!-- Shared control sizes: every dialog button, input, combo and check-box row is one
          height, so controls placed side by side always share both edges. -->
     <sys:Double x:Key="Size.Control">28</sys:Double>
     <sys:Double x:Key="Size.CheckMark">16</sys:Double>
     <sys:Double x:Key="Size.RadioDot">6</sys:Double>
     <sys:Double x:Key="Size.Hairline">1</sys:Double>
-    <sys:Double x:Key="Size.CloseWidth">88</sys:Double>
     <!-- Vertical fader: thumb height also sets the meter's and unity line's geometry. -->
     <sys:Double x:Key="Fader.RailWidth">4</sys:Double>
     <sys:Double x:Key="Fader.ThumbWidth">20</sys:Double>
     <sys:Double x:Key="Fader.ThumbHeight">11</sys:Double>
     <sys:Double x:Key="Fader.TickLength">4</sys:Double>
+    <sys:Double x:Key="Fader.MinHeight">100</sys:Double>
+    <Thickness x:Key="Fader.Margin">0,10,0,4</Thickness>
+    <!-- Scale numbers right of the fader: the same top and bottom, or they leave their ticks. -->
+    <Thickness x:Key="Fader.LabelMargin">2,10,0,4</Thickness>
     <!-- Right end of the EQ pill: the button that opens the editor. -->
     <sys:Double x:Key="Pill.EndWidth">28</sys:Double>
     <!-- Icon glyphs. Size the Path itself (Stretch="Uniform"), never a Viewbox around it: a
          Viewbox keeps the empty space left of and above the shape and pushes it off centre. -->
     <sys:Double x:Key="Size.Glyph">14</sys:Double>
     <sys:Double x:Key="Size.GlyphSm">12</sys:Double>
+    <sys:Double x:Key="Size.GlyphWindow">10</sys:Double>
+    <!-- Window header: caption + the 6px resize edge above it = height. -->
+    <sys:Double x:Key="Header.Height">40</sys:Double>
+    <sys:Double x:Key="Header.CaptionHeight">34</sys:Double>
+    <sys:Double x:Key="Header.LogoSize">20</sys:Double>
     <!-- EQ presets: Save is as wide as Reset + Delete + their gap, so both rows line up. -->
     <sys:Double x:Key="Eq.ActionWidth">72</sys:Double>
     <sys:Double x:Key="Eq.SaveWidth">150</sys:Double>
     <!-- Scenes window: one row per saved scene, so the action buttons and the hotkey capture
          box need a fixed width for the columns to line up across rows. -->
-    <sys:Double x:Key="Scenes.WindowWidth">440</sys:Double>
     <sys:Double x:Key="Scenes.ActionWidth">64</sys:Double>
     <sys:Double x:Key="Scenes.SaveWidth">120</sys:Double>
 
@@ -66,6 +82,11 @@
     <Thickness x:Key="Inset.L">24</Thickness>
     <!-- Inside a dialog's section card. -->
     <Thickness x:Key="Inset.Section">18,12</Thickness>
+    <!-- Around a dialog's content: 24 with the 6px its scroll viewer keeps free on the right. The
+         header above already gives the top space. -->
+    <Thickness x:Key="Inset.Dialog">24,0,18,24</Thickness>
+    <!-- Inside the window header. -->
+    <Thickness x:Key="Inset.Header">12,0</Thickness>
     <!-- Inside a text box, left and right of the text. -->
     <Thickness x:Key="Inset.Input">10,0</Thickness>
 
@@ -92,10 +113,14 @@
     <Thickness x:Key="Gap.RightM">0,0,12,0</Thickness>
 
     <Thickness x:Key="Gap.Divider">0,9,0,9</Thickness>
+    <Thickness x:Key="Gap.HeaderDivider">8,0,6,0</Thickness>
+    <Thickness x:Key="Gap.HeaderButton">2,0,0,0</Thickness>
 
     <!-- A section label sits close to the control it introduces, but well clear of the
          section above it. One token keeps every "label + control" pair identical. -->
     <Thickness x:Key="Gap.SectionLabel">0,18,0,6</Thickness>
+    <!-- The first section of a dialog, right under the window header. -->
+    <Thickness x:Key="Gap.FirstSectionLabel">0,6,0,6</Thickness>
 
     <!-- Corner radii -->
     <!-- Small controls: scroll thumbs, slider tracks, tight chips. -->

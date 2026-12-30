@@ -15,7 +15,7 @@ using AudioHQ.Core;
 namespace AudioHQ.App;
 
 /// <summary>Per-channel graphic-EQ editor. Binds to the channel's <see cref="ChannelViewModel"/>.</summary>
-public partial class EqWindow : Window
+public partial class EqWindow : DialogWindow
 {
     private EqViewModel? _eq;
     private EqPreset? _activePreset;
@@ -51,7 +51,6 @@ public partial class EqWindow : Window
         _eq.Bands.CollectionChanged += Bands_CollectionChanged;
         HookBands();
         CurveCanvas.SizeChanged += (_, _) => RedrawCurve();
-        WindowPlacement.BesideOwner(this);
         SyncPresetSelection(); // show "Default" (or Custom) for the current curve
         RedrawLater();
     }
@@ -294,6 +293,4 @@ public partial class EqWindow : Window
         SyncPresetSelection();
         RedrawLater();
     }
-
-    private void Close_Click(object sender, RoutedEventArgs e) => Close();
 }

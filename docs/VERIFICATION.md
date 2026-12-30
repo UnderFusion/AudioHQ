@@ -39,6 +39,8 @@ versions with any failure. Inspect `audiohq.log` beside the executable.
 | Play the test click with output delay on | A higher delay moves that output later without a click or gap. Closing Options stops it. |
 | Mirror stereo to 5.1 or mono, and surround to stereo | Sound plays from the expected speakers without a format error. |
 | Drag an EQ knob and switch windows | Losing mouse capture ends the drag. |
+| Drag each window by its header, then by every edge | An open hand shows over the header and closes while moving. Edges resize, header buttons still click, and the main window comes back at the same size after a restart. |
+| Switch the header look with every window open | All of them change at once and the faders keep their height. |
 | Enable close-to-tray, detach the mixer and restore | The previously visible windows return together. Exit ends the process. |
 
 For a latency comparison, capture a common impulse at the source and mirrored

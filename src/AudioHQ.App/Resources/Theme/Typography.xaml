@@ -14,10 +14,9 @@
     <sys:Double x:Key="FontSize.Body">11</sys:Double>
     <!-- Emphasised body: channel names, values worth reading first. -->
     <sys:Double x:Key="FontSize.BodyStrong">12</sys:Double>
-    <!-- Dialog/section titles. -->
-    <sys:Double x:Key="FontSize.Title">15</sys:Double>
-    <!-- Window headers. -->
-    <sys:Double x:Key="FontSize.Header">16</sys:Double>
+    <!-- Title in the header of a dialog, and of the main window. -->
+    <sys:Double x:Key="FontSize.DialogTitle">13</sys:Double>
+    <sys:Double x:Key="FontSize.WindowTitle">14</sys:Double>
     <!-- Icon-font glyphs (Segoe Fluent chevrons, dock arrows). -->
     <sys:Double x:Key="FontSize.Glyph">24</sys:Double>
 

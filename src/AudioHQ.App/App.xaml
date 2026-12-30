@@ -11,6 +11,7 @@
                 <ResourceDictionary Source="Resources/Theme/Semantic.xaml" />
                 <ResourceDictionary Source="Resources/Theme/Typography.xaml" />
                 <ResourceDictionary Source="Resources/Theme/Spacing.xaml" />
+                <ResourceDictionary Source="Resources/Theme/HeaderSeamless.xaml" />
                 <ResourceDictionary Source="Resources/Theme/Motion.xaml" />
 
                 <!-- Then converters and layout tokens, which the control styles read. -->
@@ -24,6 +25,7 @@
                 <ResourceDictionary Source="Resources/Controls/Sliders.xaml" />
                 <ResourceDictionary Source="Resources/Controls/ScrollBars.xaml" />
                 <ResourceDictionary Source="Resources/Controls/Inputs.xaml" />
+                <ResourceDictionary Source="Resources/Controls/Windows.xaml" />
             </ResourceDictionary.MergedDictionaries>
         </ResourceDictionary>
     </Application.Resources>
