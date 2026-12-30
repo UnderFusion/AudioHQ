@@ -3,6 +3,15 @@
 All notable changes to AudioHQ. One entry per version bump
 (see the repository versioning conventions - patch bump on every edit batch).
 
+## 0.5.38 - 2026-12-30
+
+- Added endpoint notifications, fallback health checks and safer device recovery.
+- Hardened capture startup, output teardown, short audio reads and first-packet mute.
+  Reduced EQ and hidden mixer work and moved callback logging off the audio threads.
+- Added settings backup recovery, input validation, CLI and desktop fixes.
+- Added About, optional startup checks and confirmed portable updates with rollback.
+- Updated WPF and test packages, release tooling, tests and documentation.
+
 ## 0.5.37 - 2026-11-09
 
 ### Fixed

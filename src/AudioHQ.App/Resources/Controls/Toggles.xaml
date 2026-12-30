@@ -14,7 +14,7 @@
                 Background="{StaticResource Brush.Control}"
                 CornerRadius="{StaticResource Radius.Lg}"
                 Height="26">
-            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
+            <ContentPresenter x:Name="PillContent" HorizontalAlignment="Center" VerticalAlignment="Center"
                               TextElement.FontSize="{StaticResource FontSize.Body}"
                               TextElement.FontWeight="Bold"
                               TextElement.Foreground="{StaticResource Brush.TextMuted}" />
@@ -22,7 +22,7 @@
         <ControlTemplate.Triggers>
             <Trigger Property="IsChecked" Value="True">
                 <Setter TargetName="Pill" Property="Background" Value="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" />
-                <Setter Property="TextElement.Foreground" Value="{StaticResource Brush.OnAccent}" />
+                <Setter TargetName="PillContent" Property="TextElement.Foreground" Value="{StaticResource Brush.OnAccent}" />
             </Trigger>
             <Trigger Property="IsMouseOver" Value="True">
                 <Setter TargetName="Pill" Property="Opacity" Value="0.85" />

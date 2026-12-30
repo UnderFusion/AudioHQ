@@ -42,11 +42,12 @@ public static class AppSessions
             var sessions = device.AudioSessionManager.Sessions;
             if (sessions is null) return result;
 
-            for (int i = 0; i < sessions.Count; i++)
+            int count = sessions.Count;
+            for (int i = 0; i < count; i++)
             {
                 try
                 {
-                    var control = sessions[i];
+                    using var control = sessions[i];
                     // Expired sessions are dead apps; the Windows mixer drops them too.
                     if (control.State == AudioSessionState.AudioSessionStateExpired) continue;
                     result.Add(new AppSession(control));

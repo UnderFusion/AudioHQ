@@ -59,29 +59,28 @@ public sealed class AppSessionReconcilerTests
 
         var result = Reconcile(new[] { first, second });
 
-        Assert.Same(first, Assert.Single(result.Current).Value);
+        var only = Assert.Single(result.Current);
+        Assert.Same(first, only.Value);
+        Assert.Single(result.Added);
     }
 
     [Fact]
-    public void Reconcile_SplitsSessionsIntoKeptDroppedAndAdded()
+    public void Reconcile_CollapsesSessionsFromTheSameProcess_IntoOneRow()
     {
-        // Rows exist for "old" and "kept"; the snapshot has "kept" and "new". So: "kept"
-        // survives (update in place), "old" is absent from Current (drop), "new" is appended.
-        var kept = new FakeSession("exe:KEPT", "Kept");
-        var added = new FakeSession("exe:NEW", "New");
+        // One process can expose several WASAPI sessions (same pid); still one row.
+        var first = new FakeSession("exe:GAME", "Game", ProcessId: 300);
+        var second = new FakeSession("exe:GAME", "Game", ProcessId: 300);
 
-        var result = Reconcile(new[] { kept, added }, "exe:OLD", "exe:KEPT");
+        var result = Reconcile(new[] { first, second });
 
-        Assert.True(result.Current.ContainsKey("exe:KEPT"));
-        Assert.False(result.Current.ContainsKey("exe:OLD"));
-        Assert.Same(added, Assert.Single(result.Added));
+        var only = Assert.Single(result.Current);
+        Assert.Same(first, only.Value);
+        Assert.Single(result.Added);
     }
 
     [Fact]
-    public void Reconcile_AppendsNewAppsAlphabetically_CaseInsensitively()
+    public void Reconcile_OrdersAddedRowsByName()
     {
-        // New rows land at the bottom in a predictable order; existing rows keep the
-        // user's arrangement (they never appear in Added).
         var result = Reconcile(new[]
         {
             new FakeSession("exe:Z", "zulu"),
@@ -99,5 +98,43 @@ public sealed class AppSessionReconcilerTests
 
         Assert.Empty(result.Added);
         Assert.True(result.Current.ContainsKey("exe:GAME"));
+    }
+
+    [Fact]
+    public void Reconcile_WithDuplicateExistingKeys_AddsNothing()
+    {
+        var result = Reconcile(
+            new[] { new FakeSession("exe:GAME", "Game") },
+            "exe:GAME", "exe:GAME", "exe:GAME");
+
+        Assert.Empty(result.Added);
+        Assert.Single(result.Current);
+    }
+
+    [Fact]
+    public void Reconcile_SkipsSessionWithEmptyAppKey()
+    {
+        // A session without an identity cannot be matched to a row; it must not throw.
+        var result = Reconcile(new[]
+        {
+            new FakeSession("", "No identity"),
+            new FakeSession("exe:GAME", "Game"),
+        });
+
+        var only = Assert.Single(result.Current);
+        Assert.Equal("exe:GAME", only.Key);
+    }
+
+    [Fact]
+    public void Reconcile_WhenHostAppIsFiltered_TheAppsOtherSessionStillGetsARow()
+    {
+        // The self filter must not claim the shared app identity for the host's session.
+        var host = new FakeSession("exe:SHARED", "AudioHQ", ProcessId: SelfPid);
+        var other = new FakeSession("exe:SHARED", "Shared", ProcessId: 500);
+
+        var result = Reconcile(new[] { host, other });
+
+        var only = Assert.Single(result.Current);
+        Assert.Same(other, only.Value);
     }
 }

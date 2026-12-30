@@ -4,27 +4,31 @@ using NAudio.Wave.SampleProviders;
 
 namespace AudioHQ.Core;
 
-/// <summary>One mirrored output: buffer -> resample -> gain/mute -> WASAPI render.</summary>
+/// <summary>One mirrored output: buffer -> resample -> EQ -> gain/mute -> WASAPI render.</summary>
 public sealed class OutputChannel : IDisposable
 {
+    private const int ResyncLogIntervalMs = 5000;
+
+    private readonly IAudioEndpoint _endpoint;
     private readonly BufferedWaveProvider _buffer;
     private readonly EqualizerProvider _equalizer;
     private readonly VolumeSampleProvider _volume;
-    private readonly WasapiOut _out;
+    private readonly IWavePlayer _out;
     private readonly TimeSpan _maxBacklog;
     private readonly string _deviceName;
 
     private float _gain = 1f;
     private bool _muted;
-    private volatile bool _disposed;
-    private volatile bool _writeFailureLogged;
+    private int _disposed;
+    private volatile bool _stopped;
+    private int _writeFailureLogged;
+    private long _nextResyncLog;
 
     /// <summary>
-    /// The channel OWNS this instance (disposed with the channel) - but only once the
-    /// constructor has SUCCEEDED. If construction throws, the device is still the caller's
-    /// to dispose.
+    /// The channel owns this instance once AddOutput succeeds. On failure it remains
+    /// the caller's to dispose.
     /// </summary>
-    public MMDevice Device { get; }
+    public MMDevice Device => _endpoint.Device;
 
     /// <summary>
     /// Raised when playback stops on its own - the output device was removed, disabled or
@@ -33,15 +37,18 @@ public sealed class OutputChannel : IDisposable
     /// </summary>
     public event Action<OutputChannel, Exception?>? PlaybackStopped;
 
-    internal OutputChannel(MMDevice device, WaveFormat captureFormat, int latencyMs)
-    {
-        Device = device;
-        // Cache the name: reading it later off a dead device would hit COM again.
-        _deviceName = device.FriendlyName;
+    public bool HasStopped => _stopped;
 
-        var mixFormat = device.AudioClient.MixFormat;
+    internal OutputChannel(IAudioEndpoint device, WaveFormat captureFormat, int latencyMs,
+        float gain = 1, bool muted = false, EqSettings? eq = null)
+    {
+        _endpoint = device;
+        // Cache the name: reading it later off a dead device would hit COM again.
+        _deviceName = device.Name;
+
+        var mixFormat = device.GetMixFormat();
         _maxBacklog = TimeSpan.FromMilliseconds(latencyMs + EngineTunables.ResyncMarginMs);
-        Log.Write($"OutputChannel: device='{device.FriendlyName}', capture={captureFormat}, deviceMix={mixFormat}, latency={latencyMs}ms, maxBacklog={_maxBacklog.TotalMilliseconds}ms");
+        Log.Write($"OutputChannel: device='{_deviceName}', capture={captureFormat}, deviceMix={mixFormat}, latency={latencyMs}ms, maxBacklog={_maxBacklog.TotalMilliseconds}ms");
 
         _buffer = new BufferedWaveProvider(captureFormat)
         {
@@ -58,36 +65,30 @@ public sealed class OutputChannel : IDisposable
             targetBacklogMs / 1000.0);
         Log.Write($"OutputChannel: adaptive resampling {captureFormat.SampleRate} -> {targetRate}, target backlog={targetBacklogMs:0}ms");
 
-        // Graphic EQ sits between resampling and gain: it shapes the signal, then the
-        // channel gain rides on top. Starts as pure pass-through until the UI configures it.
+        // Apply the saved mix before the first packet can reach the player. A muted
+        // channel must never briefly play at unity during a reconnect.
         _equalizer = new EqualizerProvider(pipeline);
-        _volume = new VolumeSampleProvider(_equalizer) { Volume = _gain };
+        _equalizer.Configure(eq);
+        _volume = new VolumeSampleProvider(_equalizer);
+        _muted = muted;
+        Gain = gain;
 
         // Some drivers (notably NVIDIA HDMI) reject event-driven shared mode; fall back to push mode.
         try
         {
-            _out = new WasapiOut(device, AudioClientShareMode.Shared, useEventSync: true, latencyMs);
-            _out.Init(_volume);
+            _out = InitPlayer(useEventSync: true, latencyMs);
             Log.Write("OutputChannel: event-sync init OK");
         }
         catch (Exception ex)
         {
             Log.Write($"OutputChannel: event-sync init FAILED: {ex}");
-            _out?.Dispose();
-            _out = null!;
             try
             {
-                _out = new WasapiOut(device, AudioClientShareMode.Shared, useEventSync: false, latencyMs);
-                _out.Init(_volume);
+                _out = InitPlayer(useEventSync: false, latencyMs);
                 Log.Write("OutputChannel: push-mode init OK");
             }
             catch (Exception pushEx)
             {
-                // Both modes failed (e.g. a mix format shared mode rejects outright). Nothing owns
-                // this half-built channel, so release the client here or every auto-retry leaks
-                // one IAudioClient.
-                DisposeFailedInit();
-
                 // Diagnose the one cause we can name. Checked only now, AFTER both attempts:
                 // pre-empting on a channel-count difference would reject a driver that would
                 // have accepted the format anyway.
@@ -100,46 +101,41 @@ public sealed class OutputChannel : IDisposable
                 throw;
             }
         }
-        _out.PlaybackStopped += OnOutPlaybackStopped;
         try
         {
+            _out.PlaybackStopped += OnOutPlaybackStopped;
             _out.Play();
+            if (_stopped) throw new IOException("Playback stopped during startup.");
+            Log.Write($"OutputChannel: playing on '{_deviceName}'");
         }
         catch
         {
-            DisposeFailedInit();
+            AbortActivation();
             throw;
         }
-        Log.Write($"OutputChannel: playing on '{device.FriendlyName}'");
     }
 
-    /// <summary>
-    /// Releases the audio client the failed constructor had already created. The caller never
-    /// receives the instance, so nobody else can ever call <see cref="Dispose"/> on it.
-    /// Deliberately leaves <see cref="Device"/> alone: the channel takes ownership of the device
-    /// only once construction SUCCEEDS, so on failure the device is still the caller's to dispose
-    /// (<c>ChannelActivationService.CleanUpFailedActivation</c>). Disposing it here would
-    /// over-release the COM object.
-    /// </summary>
-    private void DisposeFailedInit()
+    private IWavePlayer InitPlayer(bool useEventSync, int latencyMs)
     {
-        _disposed = true;
+        var player = _endpoint.OpenPlayer(useEventSync, latencyMs);
         try
         {
-            _out?.Dispose();
+            player.Init(_volume);
+            return player;
         }
-        catch (Exception ex)
+        catch
         {
-            Log.Write($"OutputChannel '{_deviceName}': failed-init client dispose failed: {ex.Message}");
+            // A disposal failure must not mask Init's error or prevent push-mode fallback.
+            AudioCleanup.Try(player.Dispose, $"OutputChannel '{_deviceName}': failed-init client dispose");
+            throw;
         }
     }
 
     private void OnOutPlaybackStopped(object? sender, StoppedEventArgs e)
     {
-        // Dispose unsubscribes first, so reaching here means an unsolicited stop: the
-        // output endpoint died (invalidated after sleep/resume, unplugged, disabled).
-        if (_disposed) return;
-        Log.Write($"OutputChannel '{_deviceName}': playback stopped unexpectedly. error={e.Exception?.Message ?? "(none)"}");
+        if (Volatile.Read(ref _disposed) != 0 || !ReferenceEquals(sender, _out)) return;
+        _stopped = true;
+        Log.Callbacks.TryWrite($"OutputChannel '{_deviceName}': playback stopped unexpectedly", e.Exception);
         PlaybackStopped?.Invoke(this, e.Exception);
     }
 
@@ -149,7 +145,7 @@ public sealed class OutputChannel : IDisposable
     public float Gain
     {
         get => _gain;
-        set { _gain = Math.Clamp(value, 0f, 2f); ApplyVolume(); }
+        set { _gain = float.IsFinite(value) ? Math.Clamp(value, 0f, 2f) : 1f; ApplyVolume(); }
     }
 
     public bool Muted
@@ -164,7 +160,7 @@ public sealed class OutputChannel : IDisposable
     {
         // The capture thread reads a lock-free snapshot, so one last Write can race a
         // concurrent RemoveOutput; drop it instead of feeding a dead pipeline.
-        if (_disposed) return;
+        if (Volatile.Read(ref _disposed) != 0) return;
 
         // Safety net only: AdaptiveResampler normally holds the backlog near its target,
         // but a stall or a big jump (device hiccup, format glitch) can still overrun it.
@@ -172,7 +168,13 @@ public sealed class OutputChannel : IDisposable
         if (_buffer.BufferedDuration > _maxBacklog)
         {
             _buffer.ClearBuffer();
-            Log.Write($"OutputChannel '{_deviceName}': backlog exceeded {_maxBacklog.TotalMilliseconds}ms, resynced");
+            // Capture is the only writer. Rate-limit before formatting or queuing anything.
+            long now = Environment.TickCount64;
+            if (now >= _nextResyncLog)
+            {
+                _nextResyncLog = now + ResyncLogIntervalMs;
+                Log.Callbacks.TryWrite($"OutputChannel '{_deviceName}': backlog exceeded {_maxBacklog.TotalMilliseconds}ms, resynced");
+            }
         }
         _buffer.AddSamples(buffer, 0, count);
     }
@@ -184,34 +186,22 @@ public sealed class OutputChannel : IDisposable
     /// </summary>
     internal void NoteWriteFailure(Exception ex)
     {
-        if (_writeFailureLogged) return;
-        _writeFailureLogged = true;
-        Log.Write($"OutputChannel '{_deviceName}': write failed, this output is dropping audio: {ex.Message}");
+        if (Interlocked.Exchange(ref _writeFailureLogged, 1) != 0) return;
+        Log.Callbacks.TryWrite($"OutputChannel '{_deviceName}': write failed, this output is dropping audio", ex);
     }
 
-    public void Dispose()
+    internal void AbortActivation() => Close(releaseDevice: false);
+
+    public void Dispose() => Close(releaseDevice: true);
+
+    private void Close(bool releaseDevice)
     {
-        _disposed = true;
-        _out.PlaybackStopped -= OnOutPlaybackStopped;
-        // Stop/Dispose of a client whose device died can throw; never let teardown escape.
-        try
-        {
-            _out.Stop();
-            _out.Dispose();
-        }
-        catch (Exception ex)
-        {
-            Log.Write($"OutputChannel '{_deviceName}': dispose failed: {ex.Message}");
-        }
-        // Guarded too: a device that already went away can throw here, and an escaping
-        // exception would skip the rest of the caller's teardown loop.
-        try
-        {
-            Device.Dispose();
-        }
-        catch (Exception ex)
-        {
-            Log.Write($"OutputChannel '{_deviceName}': device dispose failed: {ex.Message}");
-        }
+        if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
+
+        string prefix = $"OutputChannel '{_deviceName}'";
+        AudioCleanup.Try(() => _out.PlaybackStopped -= OnOutPlaybackStopped, $"{prefix}: detach stop handler");
+        AudioCleanup.Try(_out.Stop, $"{prefix}: stop");
+        AudioCleanup.Try(_out.Dispose, $"{prefix}: client dispose");
+        if (releaseDevice) AudioCleanup.Try(_endpoint.Dispose, $"{prefix}: device dispose");
     }
 }

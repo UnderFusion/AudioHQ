@@ -47,6 +47,9 @@ public static class AppSessionReconciler
 
             // Deduplicate by stable application identity. Browsers/Electron apps often expose
             // multiple WASAPI sessions or processes, but the panel should show one row per app.
+            // A session with no identity cannot be matched to a row; skip it rather than
+            // letting a null key reach the dictionary (which would throw).
+            if (string.IsNullOrEmpty(session.AppKey)) continue;
             if (!current.ContainsKey(session.AppKey))
                 current[session.AppKey] = session;
         }

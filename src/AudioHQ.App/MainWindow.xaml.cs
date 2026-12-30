@@ -37,6 +37,10 @@ public partial class MainWindow : Window
             _appMixer = new AppMixerViewModel(_viewModel.Settings, _viewModel.SaveSettings);
             AppMixerRegion.DataContext = _appMixer;
             AppPanel.DataContext = _appMixer;
+            void SyncPanelVisibility() => _appMixer.SetHostVisible(AppPanel.IsVisible && WindowState != WindowState.Minimized);
+            AppPanel.IsVisibleChanged += (_, _) => SyncPanelVisibility();
+            StateChanged += (_, _) => SyncPanelVisibility();
+            SyncPanelVisibility();
             _appPanelAnimator = new AppPanelAnimator(this, AppPanel);
             _appRowDrag = new AppRowDragController(AppPanel, () => _appMixer);
             _appMixerDock = new AppMixerDockController(this, () => _appMixer, () => _viewModel);
@@ -52,9 +56,11 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            MessageBox.Show($"Failed to start audio engine:\n{ex.Message}", "AudioHQ",
-                MessageBoxButton.OK, MessageBoxImage.Error);
-            Close();
+            Log.Write($"Mixer initialization failed: {ex}");
+            _traySync?.Dispose();
+            _appMixer?.Dispose();
+            _viewModel?.Dispose();
+            throw;
         }
     }
 
@@ -240,9 +246,14 @@ public partial class MainWindow : Window
         {
             foreach (var device in devices)
             {
-                var captured = device;
+                var id = device.ID;
                 var item = new MenuItem { Header = device.FriendlyName };
-                item.Click += (_, _) => _viewModel.AddChannel(captured);
+                item.Click += (_, _) =>
+                {
+                    // A device menu may stay open across an unplug or a source switch.
+                    var current = _viewModel.GetAvailableDevices().FirstOrDefault(d => d.ID == id);
+                    if (current is not null) _viewModel.AddChannel(current);
+                };
                 menu.Items.Add(item);
             }
         }

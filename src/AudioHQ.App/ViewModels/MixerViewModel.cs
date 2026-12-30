@@ -26,7 +26,7 @@ public sealed class MixerViewModel : ViewModelBase, IDisposable
     private readonly MirrorEngine _engine = new();
     private readonly MixerSettings _settings;
     private readonly EqPresetStore _eqPresets;
-    private readonly DispatcherTimer _healthTimer;
+    private readonly DeviceMonitor _monitor;
     private readonly DispatcherTimer _autosaveTimer;
     private readonly MixerStatusViewModel _status = new();
     private readonly MixerTrayOptionsViewModel _trayOptions;
@@ -36,6 +36,7 @@ public sealed class MixerViewModel : ViewModelBase, IDisposable
     private LatencyPreset _selectedLatency;
     private bool _loaded;
     private bool _dirty;
+    private bool _disposed;
 
     public ObservableCollection<MMDevice> Sources { get; } = new();
     public ObservableCollection<ChannelViewModel> Channels => _channelCollection.Channels;
@@ -44,6 +45,7 @@ public sealed class MixerViewModel : ViewModelBase, IDisposable
     public MixerStatusViewModel Status => _status;
     public MixerTrayOptionsViewModel TrayOptions => _trayOptions;
     public MixerMasterViewModel Master => _master;
+    public UpdateViewModel Updates { get; }
 
     public ICommand RemoveChannelCommand { get; }
 
@@ -67,6 +69,10 @@ public sealed class MixerViewModel : ViewModelBase, IDisposable
     public MixerViewModel()
     {
         _settings = MixerSettings.Load();
+        Updates = new UpdateViewModel(_settings, () => { Save(); return !_dirty; }, message =>
+        {
+            if (string.IsNullOrEmpty(_status.Message)) SetStatus(message, false);
+        });
         _eqPresets = new EqPresetStore(_settings.EqPresets, Save);
         _selectedLatency = LatencyPresets.FirstOrDefault(p => p.Ms == _settings.LatencyMs)
                            ?? LatencyPresets[1];
@@ -98,8 +104,15 @@ public sealed class MixerViewModel : ViewModelBase, IDisposable
         _autosaveTimer = new DispatcherTimer { Interval = AutosaveDelay };
         _autosaveTimer.Tick += (_, _) => FlushPendingSave();
 
-        foreach (var device in AudioDevices.GetActiveRenderDevices())
-            Sources.Add(device);
+        try
+        {
+            foreach (var device in AudioDevices.GetActiveRenderDevices())
+                Sources.Add(device);
+        }
+        catch (Exception ex)
+        {
+            Log.Write($"Startup enumeration failed, waiting for recovery: {ex.Message}");
+        }
 
         _sourceRecovery.Initialize(_settings.SourceDeviceId);
 
@@ -114,14 +127,7 @@ public sealed class MixerViewModel : ViewModelBase, IDisposable
         // clock-jump fallback in HealthCheck.
         SystemEvents.PowerModeChanged += OnPowerModeChanged;
 
-        // Windows logoff/shutdown: Dispose is not guaranteed to run, so flush here.
-        SystemEvents.SessionEnding += OnSessionEnding;
-
-        // Background watchdog: keeps the device list current, recovers the engine if the
-        // source drops out and reactivates wanted channels (see HealthCheck).
-        _healthTimer = new DispatcherTimer { Interval = MixerSourceRecoveryViewModel.HealthInterval };
-        _healthTimer.Tick += (_, _) => _sourceRecovery.HealthCheck();
-        _healthTimer.Start();
+        _monitor = new DeviceMonitor(_sourceRecovery);
     }
 
     // --- Source-loss handling & background recovery -----------------------------
@@ -135,24 +141,20 @@ public sealed class MixerViewModel : ViewModelBase, IDisposable
 
     private void HandleSourceLost(Exception? error)
     {
-        _sourceRecovery.HandleSourceLost(error);
+        if (!_disposed && !_engine.IsCapturing) _sourceRecovery.HandleSourceLost(error);
     }
-
-    /// <summary>
-    /// Windows is logging off or shutting down. Fires on the UI thread; write pending edits
-    /// straight away rather than waiting out the debounce we may not have time for.
-    /// </summary>
-    private void OnSessionEnding(object sender, SessionEndingEventArgs e) => FlushPendingSave();
 
     private void OnPowerModeChanged(object? sender, PowerModeChangedEventArgs e)
     {
         if (e.Mode != PowerModes.Resume) return;
-        UiDispatcher.Post(_sourceRecovery.BeginResumeRecovery);
+        UiDispatcher.Post(() => { if (!_disposed) _sourceRecovery.BeginResumeRecovery(); });
     }
 
     private void NotifySourceChanged()
     {
         OnPropertyChanged(nameof(SelectedSource));
+        OnPropertyChanged(nameof(FollowWindowsDefault));
+        OnPropertyChanged(nameof(CanChangeSourceMode));
         OnPropertyChanged(nameof(SourceName));
         _master.NotifySourceChanged();
     }
@@ -172,8 +174,8 @@ public sealed class MixerViewModel : ViewModelBase, IDisposable
             // Re-open active channels so the new buffer size takes effect.
             foreach (var channel in Channels.Where(c => c.IsActive))
             {
-                channel.IsActive = false;
-                channel.IsActive = true;
+                channel.Suspend();
+                channel.TryAutoReactivate(force: true);
             }
             Save();
         }
@@ -190,6 +192,14 @@ public sealed class MixerViewModel : ViewModelBase, IDisposable
     }
 
     public string SourceName => _sourceRecovery.SourceName;
+
+    public bool CanChangeSourceMode => SelectedSource is not null || !FollowWindowsDefault;
+
+    public bool FollowWindowsDefault
+    {
+        get => _sourceRecovery.PreferredSourceId is null;
+        set => _sourceRecovery.SetFollowDefault(value);
+    }
 
     /// <summary>Devices not yet used as a channel and not the current source - candidates to add.</summary>
     public IReadOnlyList<MMDevice> GetAvailableDevices() => _channelCollection.GetAvailableDevices();
@@ -249,21 +259,29 @@ public sealed class MixerViewModel : ViewModelBase, IDisposable
             _selectedLatency.Ms,
             Channels.Select(c => c.ToDefinition()),
             _eqPresets.Persistable);
-        _settings.Save();
-        _dirty = false;
+        // A locked file must not turn a failed save into a clean state. Keep the
+        // pending edits for the next explicit save, deactivation or shutdown.
+        const string saveError = "Settings could not be saved. Check folder access and free space.";
+        _dirty = !_settings.TrySave();
+        if (_dirty) SetStatus(saveError, true);
+        else if (_status.Message == saveError) ClearStatus();
     }
 
     public void SaveSettings() => Save();
 
     public void Dispose()
     {
+        if (_disposed) return;
+        _disposed = true;
+        Updates.Dispose();
         SystemEvents.PowerModeChanged -= OnPowerModeChanged;
-        SystemEvents.SessionEnding -= OnSessionEnding;
         _autosaveTimer?.Stop();
-        _healthTimer?.Stop();
+        _monitor.Dispose();
         _channelCollection.PropertyChanged -= ChannelCollection_PropertyChanged;
         _engine.SourceLost -= OnEngineSourceLost;
         if (_dirty) Save();
+        foreach (var channel in Channels) channel.Suspend();
         _engine.Dispose();
+        foreach (var device in Sources) AudioDevices.DisposeDevice(device);
     }
 }

@@ -12,7 +12,7 @@ to device changes, and fully portable.
   <img src="docs/screenshot.png" alt="AudioHQ with a detached application mixer and a six-band equalizer" width="900">
 </p>
 
-> **Stack:** .NET 7, C#, WPF (hand-rolled MVVM), NAudio 2.3. Windows only.
+> Built for Windows with .NET 10, C#, WPF, MVVM and NAudio 2.3.
 
 ## Why
 
@@ -20,7 +20,7 @@ Windows lets you play to one output device at a time. AudioHQ removes that limit
 
 - Play music on your desk speakers and your headphones at the same time.
 - Send the same audio to a second room or a second amp.
-- Keep a Bluetooth headset and a wired DAC in sync, with independent volume each.
+- Play through a Bluetooth headset and a wired DAC with independent volume controls.
 - Control individual application volumes without opening the Windows mixer.
 - Shape every mirrored output independently with graphic EQ and bass-only filtering.
 
@@ -42,7 +42,7 @@ Windows lets you play to one output device at a time. AudioHQ removes that limit
 - **Mirror one source to many outputs.** Capture any active render device and fan
   it out to as many other devices as you like.
 - **Per-output volume.** Every output is a strip with an ON/OFF mirror toggle and
-  a gain fader (0-200%, unity at 100%, colour-zoned green/amber/red). Add, remove,
+  a gain fader (0-150%, unity at 100%, colour-zoned green/amber/red). Add, remove,
   rename, reorder, and horizontally scroll larger channel sets.
 - **Master strip.** Controls the Windows volume of the *source* device directly.
 - **Per-output equalizer.** Open EQ from any channel for 3-band or 6-band control,
@@ -56,7 +56,7 @@ Windows lets you play to one output device at a time. AudioHQ removes that limit
   hide/show it from the chevron rail. Layout and dock state persist across restarts.
 - **Adaptive drift compensation.** Independent device clocks normally let the delay
   slowly creep until an audible re-sync jump. AudioHQ continuously nudges each
-  output's resample ratio (by a fraction of a percent - inaudible) to hold the
+  output's resample ratio by a fraction of a percent to hold the
   latency steady. It tracks the buffer's low point, so it copes even with bursty
   wireless sources that deliver audio in large chunks.
 - **Latency presets.** Ultra 15 ms / Low 30 ms / Balanced 60 ms / Safe 100 ms.
@@ -65,6 +65,8 @@ Windows lets you play to one output device at a time. AudioHQ removes that limit
   presets, mixer layout, and window placement are saved to `settings.json`.
 - **Automatic recovery.** AudioHQ refreshes device state, recovers after resume,
   restores preferred sources when they return, and retries interrupted channels.
+- **Updates.** See the installed version in Options, check for a new stable release,
+  or opt in to a check at startup. Installation always requires confirmation.
 - **System tray.** Close or minimize to the tray, single-click the tray icon to
   hide/restore the complete AudioHQ window group, and hover it to see which outputs
   are ON and which are OFF.
@@ -75,13 +77,14 @@ Windows lets you play to one output device at a time. AudioHQ removes that limit
 ## Requirements
 
 - Windows 10 or 11
-- To run: [.NET 7 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/7.0)
-- To build: .NET 7 SDK
+- The [portable x64 ZIP](https://github.com/UnderFusion/AudioHQ/releases/latest) includes the runtime.
+- Building from source requires the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0).
+  Framework-dependent GUI builds require the .NET 10 Desktop Runtime.
 
 ## Build and run
 
 ```
-start.bat                              # kill running app, build, launch the GUI (daily driver)
+start.bat                              # restart this checkout's Debug build
 dotnet build AudioHQ.sln               # build everything
 dotnet test AudioHQ.sln                # run safety-net tests
 dotnet run --project src/AudioHQ.Cli   # console tester: mirror to a single device
@@ -106,26 +109,50 @@ release/
         `-- AudioHQ.exe          one file (~70 MB, runtime + icon embedded)
 ```
 
-On first run the app creates its files **next to the exe** - it is fully portable
-and keeps nothing in `%AppData%`:
+Extract the ZIP into a writable folder and run `AudioHQ.exe`. The app stores the
+mixer layout, per-device settings and presets in `%APPDATA%\AudioHQ\settings.json`.
+The first launch migrates older settings found beside the executable and keeps the original.
+The best-effort diagnostic log stays beside the executable.
 
-```
-AudioHQ-<version>-win-x64/
-|-- AudioHQ.exe
-|-- settings.json     source, channels, EQ, mixer layout and options
-`-- audiohq.log       runtime log
-```
+### Updating AudioHQ
 
-Unzip into a user-writable folder (Desktop, Documents, a USB drive), not
-`C:\Program Files` - the app writes `settings.json` / `audiohq.log` beside itself.
-The exe is unsigned, so the first launch shows a Windows SmartScreen prompt
-("More info" -> "Run anyway").
+Open **Options > About & updates** and choose **Check for updates**. Checking at
+startup is off by default. Checks contact the public GitHub Releases API without
+uploading settings, device names or audio. A failed check leaves playback running.
+
+On the official portable build, **Install and restart** asks for confirmation,
+downloads the stable x64 ZIP and verifies its size, GitHub SHA-256 digest, contents
+and executable version. Mirroring pauses for the restart. The previous executable
+is kept as `AudioHQ.exe.bak`. If Windows cannot launch the new build or the process
+fails immediately, the installer tries to restore the previous executable.
+
+For manual recovery, exit AudioHQ, rename the failed executable, then rename
+`AudioHQ.exe.bak` to `AudioHQ.exe`. A fresh ZIP can also be extracted into another
+folder. Development builds support checking only. The distribution is unsigned.
+The verification trusts the release published to the project's GitHub account.
+
+### Device changes and latency
+
+In Options, enable **Follow the Windows default output** to follow a stable
+default after two health checks. Pick a specific source to pin it, or turn the
+option off to keep the current device. A fallback leaves the preference intact.
+
+Start with Low (30 ms). Try Ultra (15 ms) on stable wired devices, or Balanced
+(60 ms) and Safe (100 ms) if playback crackles. The preset controls buffering.
+Driver, wireless and hardware delays still contribute to what you hear.
+The drift controller limits delay creep between independent device clocks.
+
+If a device disappears, AudioHQ keeps its ON setting. After the first three
+failed output retries it probes every 30 seconds. A missing output can
+reconnect by name if exactly one available endpoint matches. If names collide,
+check the device selection in Windows. An application holding a device in
+exclusive mode can prevent shared capture or playback.
 
 ## How it works
 
 ```
 source device --(WASAPI loopback)--> capture --> fan-out
-                                                    |--> output 1: buffer -> adaptive resampler -> gain -> WASAPI render
+                                                    |--> output 1: buffer -> adaptive resampler -> EQ -> gain -> WASAPI render
                                                     |--> output 2: ...
                                                     `--> output N: ...
 ```
@@ -150,6 +177,8 @@ tools/             helper scripts (icon generator, screenshot capture)
 
 - **Changelog:** [CHANGELOG.md](CHANGELOG.md) - one entry per version.
 - **Architecture:** [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) - technical deep dive.
+- [Project map](docs/PROJECT_MAP.md) lists the modules and their responsibilities.
+- [Verification guide](docs/VERIFICATION.md) covers hardware checks and release packaging.
 
 The canonical version lives in `Directory.Build.props` and is shown in the window title.
 

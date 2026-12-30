@@ -4,19 +4,20 @@
     <TargetFramework>net10.0-windows</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <NoWarn>$(NoWarn);CA1707;CA2201</NoWarn>
+    <!-- Each test owns its array fixtures. Sharing mutable inputs across runs breaks isolation. -->
+    <NoWarn>$(NoWarn);CA1707;CA2201;CA1861</NoWarn>
 
     <IsPackable>false</IsPackable>
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.3.2" />
-    <PackageReference Include="xunit" Version="2.4.2" />
-    <PackageReference Include="xunit.runner.visualstudio" Version="2.4.5">
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="4.0.2">
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
-    <PackageReference Include="coverlet.collector" Version="3.1.2">
+    <PackageReference Include="coverlet.collector" Version="10.1.1">
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
@@ -25,6 +26,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\AudioHQ.Core\AudioHQ.Core.csproj" />
     <ProjectReference Include="..\..\src\AudioHQ.App\AudioHQ.App.csproj" />
+    <ProjectReference Include="..\..\src\AudioHQ.Cli\AudioHQ.Cli.csproj" />
   </ItemGroup>
 
 </Project>

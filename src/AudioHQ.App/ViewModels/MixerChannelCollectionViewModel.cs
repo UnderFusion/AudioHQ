@@ -67,6 +67,10 @@ public sealed class MixerChannelCollectionViewModel : ViewModelBase
         }
 
         var endpoints = _sources.Select(d => new AudioEndpointIdentity(d.ID, d.FriendlyName)).ToList();
+        // Protect established device IDs and the capture source from name-based
+        // recovery, even if the stale strip appears first in the saved order.
+        var exactIds = definitions.Select(d => d.DeviceId).ToHashSet();
+        var replacements = endpoints.Where(e => e.Id != sourceId && !exactIds.Contains(e.Id)).ToList();
         var reservedIds = new HashSet<string>();
         ChannelViewModel? focusedChannel = null;
         foreach (var definition in definitions)
@@ -74,14 +78,15 @@ public sealed class MixerChannelCollectionViewModel : ViewModelBase
             string recoveryName = string.IsNullOrWhiteSpace(definition.DeviceName)
                 ? definition.Name
                 : definition.DeviceName;
-            string? resolvedId = AudioEndpointIdentityResolver.Resolve(
-                definition.DeviceId, recoveryName, endpoints, reservedIds);
+            bool exact = endpoints.Any(e => e.Id == definition.DeviceId);
+            string? resolvedId = exact
+                ? (reservedIds.Contains(definition.DeviceId) ? null : definition.DeviceId)
+                : AudioEndpointIdentityResolver.Resolve(definition.DeviceId, recoveryName, replacements, reservedIds);
             if (resolvedId is null
                 && reservedIds.Contains(definition.DeviceId)
                 && endpoints.Any(endpoint => endpoint.Id == definition.DeviceId))
             {
-                // The stale strip earlier in the saved order already adopted this endpoint.
-                // This later exact-id entry can only be the replacement the user added manually.
+                // A previous row already owns this endpoint.
                 Log.Write($"Channel '{definition.Name}': removed duplicate endpoint '{definition.DeviceId}' during recovery");
                 if (definition.Focused)
                     focusedChannel = Channels.FirstOrDefault(channel => channel.DeviceId == definition.DeviceId);

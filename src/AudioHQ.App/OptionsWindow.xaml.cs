@@ -8,6 +8,7 @@ public partial class OptionsWindow : Window
     public OptionsWindow()
     {
         InitializeComponent();
+        MaxHeight = SystemParameters.WorkArea.Height - ThemeResources.Size("Options.TitleBarAllowance");
         Loaded += (_, _) => WindowPlacement.BesideOwner(this);
     }
 

@@ -24,7 +24,7 @@ public sealed class Knob : FrameworkElement
         nameof(Value), typeof(double), typeof(Knob),
         new FrameworkPropertyMetadata(1.0,
             FrameworkPropertyMetadataOptions.BindsTwoWayByDefault | FrameworkPropertyMetadataOptions.AffectsRender,
-            null, CoerceValue));
+            null, (d, value) => CoerceValue(d, value)));
 
     public static readonly DependencyProperty MinimumProperty = DependencyProperty.Register(
         nameof(Minimum), typeof(double), typeof(Knob),
@@ -48,7 +48,7 @@ public sealed class Knob : FrameworkElement
         Cursor = Cursors.SizeNS;
     }
 
-    private static object CoerceValue(DependencyObject d, object baseValue)
+    private static double CoerceValue(DependencyObject d, object baseValue)
     {
         var knob = (Knob)d;
         double v = (double)baseValue;
@@ -63,11 +63,16 @@ public sealed class Knob : FrameworkElement
             e.Handled = true;
             return;
         }
-        _dragging = true;
+        _dragging = CaptureMouse();
         _dragStartY = e.GetPosition(this).Y;
         _dragStartValue = Value;
-        CaptureMouse();
         e.Handled = true;
+    }
+
+    protected override void OnLostMouseCapture(MouseEventArgs e)
+    {
+        _dragging = false;
+        base.OnLostMouseCapture(e);
     }
 
     protected override void OnMouseMove(MouseEventArgs e)
@@ -100,14 +105,14 @@ public sealed class Knob : FrameworkElement
 
         // A transparent backing so the whole bounds is hit-testable (drag anywhere on the knob).
         drawingContext.DrawRectangle(Brushes.Transparent, null, new Rect(0, 0, ActualWidth, ActualHeight));
-        drawingContext.DrawEllipse(dial, new Pen(rim, 1.5), centre, radius, radius);
+        drawingContext.DrawEllipse(dial, new Pen(rim, ThemeResources.Size("Stroke.KnobRim")), centre, radius, radius);
 
         double span = Maximum - Minimum;
         double frac = span <= 0 ? 0.5 : Math.Clamp((Value - Minimum) / span, 0, 1);
         double angle = (StartAngle + frac * (EndAngle - StartAngle)) * Math.PI / 180.0;
         var dir = new Vector(Math.Sin(angle), -Math.Cos(angle)); // 0 = up, clockwise
         var tip = centre + dir * (radius - 2);
-        drawingContext.DrawLine(new Pen(pointer, 2.5) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round },
+        drawingContext.DrawLine(new Pen(pointer, ThemeResources.Size("Stroke.KnobPointer")) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round },
             centre + dir * (radius * 0.35), tip);
     }
 

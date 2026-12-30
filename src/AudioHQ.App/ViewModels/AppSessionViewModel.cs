@@ -13,11 +13,15 @@ public sealed class AppSessionViewModel : ViewModelBase, IAppMixerRow
 {
     private AppSession _session;
     private bool _isPinned;
+    private float _volume;
+    private bool _muted;
 
     public AppSessionViewModel(AppSession session, bool isPinned = false)
     {
         _session = session;
         _isPinned = isPinned;
+        _volume = session.Volume;
+        _muted = session.Muted;
         Icon = AppIcon.ForSession(session);
     }
 
@@ -41,39 +45,68 @@ public sealed class AppSessionViewModel : ViewModelBase, IAppMixerRow
     /// <summary>App volume 0..1 (bound to the row's horizontal slider).</summary>
     public double Volume
     {
-        get => _session.Volume;
+        get => _volume;
         set
         {
             _session.Volume = (float)Math.Clamp(value, 0, 1);
+            _volume = _session.Volume;
             OnPropertyChanged();
             OnPropertyChanged(nameof(VolumePercent));
         }
     }
 
-    public string VolumePercent => $"{Math.Round(_session.Volume * 100)}";
+    public string VolumePercent => FormatPercent(_volume);
 
     public bool Muted
     {
-        get => _session.Muted;
-        set { _session.Muted = value; OnPropertyChanged(); }
+        get => _muted;
+        set { _session.Muted = value; _muted = _session.Muted; OnPropertyChanged(); }
     }
 
     /// <summary>Adopt the fresh session from a refresh, keeping this row instance so the
-    /// slider does not flicker. Only re-reads the icon if the app behind the row changed.</summary>
+    /// slider does not flicker. A refresh runs every 2 s, so only properties whose value
+    /// actually changed are re-notified, and the icon is re-read only when the executable
+    /// behind the row changed (a renamed app keeps its icon).</summary>
     public void Update(AppSession session)
     {
-        bool reicon = session.ExecutablePath != _session.ExecutablePath
-                      || session.FriendlyName != _session.FriendlyName;
+        var previous = _session;
+
+        // Both COM handles see the same external changes. Compare with the last UI snapshot.
+        string oldName = previous.FriendlyName;
+        string oldExe = previous.ExecutablePath;
+
         _session = session;
 
-        if (reicon)
+        if (!string.Equals(session.ExecutablePath, oldExe, StringComparison.Ordinal))
         {
-            Icon = AppIcon.ForSession(session);
-            OnPropertyChanged(nameof(Icon));
-            OnPropertyChanged(nameof(Name));
+            var icon = AppIcon.ForSession(session);
+            if (!ReferenceEquals(icon, Icon))
+            {
+                Icon = icon;
+                OnPropertyChanged(nameof(Icon));
+            }
         }
-        OnPropertyChanged(nameof(Volume));
-        OnPropertyChanged(nameof(VolumePercent));
-        OnPropertyChanged(nameof(Muted));
+
+        if (!string.Equals(session.FriendlyName, oldName, StringComparison.Ordinal))
+            OnPropertyChanged(nameof(Name));
+
+        float newVolume = session.Volume;
+        if (newVolume != _volume)
+        {
+            bool percentChanged = Math.Round(newVolume * 100) != Math.Round(_volume * 100);
+            _volume = newVolume;
+            OnPropertyChanged(nameof(Volume));
+            if (percentChanged)
+                OnPropertyChanged(nameof(VolumePercent));
+        }
+
+        bool muted = session.Muted;
+        if (muted != _muted)
+        {
+            _muted = muted;
+            OnPropertyChanged(nameof(Muted));
+        }
     }
+
+    private static string FormatPercent(float volume) => $"{Math.Round(volume * 100)}";
 }

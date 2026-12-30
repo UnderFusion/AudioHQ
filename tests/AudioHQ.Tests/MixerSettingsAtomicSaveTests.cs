@@ -18,7 +18,6 @@ public sealed class MixerSettingsAtomicSaveTests : IDisposable
     private readonly string _dir;
     private readonly string _legacyDir;
     private readonly string _path;
-    private readonly string _tempPath;
     private readonly string _originalDir;
     private readonly string _originalLegacyDir;
 
@@ -36,7 +35,6 @@ public sealed class MixerSettingsAtomicSaveTests : IDisposable
         SettingsLocation.LegacyDirectory = _legacyDir;
 
         _path = Path.Combine(_dir, SettingsLocation.FileName);
-        _tempPath = _path + ".tmp";
     }
 
     public void Dispose()
@@ -95,7 +93,7 @@ public sealed class MixerSettingsAtomicSaveTests : IDisposable
         for (int i = 0; i < 5; i++)
             new MixerSettings { SourceDeviceId = $"run-{i}" }.Save();
 
-        Assert.False(File.Exists(_tempPath));
+        Assert.Empty(Directory.GetFiles(_dir, "*.tmp"));
         Assert.Equal("run-4", MixerSettings.Load().SourceDeviceId);
     }
 
@@ -109,7 +107,7 @@ public sealed class MixerSettingsAtomicSaveTests : IDisposable
         // rather than end up truncated, and Save must not throw.
         using (File.Open(_path, FileMode.Open, FileAccess.Read, FileShare.None))
         {
-            new MixerSettings { SourceDeviceId = "doomed", LatencyMs = 99 }.Save();
+            Assert.False(new MixerSettings { SourceDeviceId = "doomed", LatencyMs = 99 }.TrySave());
         }
 
         var loaded = MixerSettings.Load();
@@ -142,6 +140,16 @@ public sealed class MixerSettingsAtomicSaveTests : IDisposable
 
         Assert.Equal("live-source", loaded.SourceDeviceId);
         Assert.Equal(20, loaded.LatencyMs);
+    }
+
+    [Fact]
+    public void Load_RecoversNewerBackupBeforeStaleLegacySettings()
+    {
+        WriteLegacy("legacy", latencyMs: 30);
+        new MixerSettings { SourceDeviceId = "current" }.Save();
+        File.Move(_path, SettingsLocation.BackupFilePath);
+        Assert.Equal("current", MixerSettings.Load().SourceDeviceId);
+        Assert.True(File.Exists(_path));
     }
 
     [Fact]
