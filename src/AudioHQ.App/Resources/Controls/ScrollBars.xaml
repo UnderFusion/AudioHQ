@@ -103,4 +103,11 @@
         </Setter>
     </Style>
 
+    <!-- A dialog that only scrolls when it is taller than the screen. -->
+    <Style x:Key="DialogScrollViewer" TargetType="ScrollViewer" BasedOn="{StaticResource AppScrollViewer}">
+        <Setter Property="VerticalScrollBarVisibility" Value="Auto" />
+        <Setter Property="HorizontalScrollBarVisibility" Value="Disabled" />
+        <Setter Property="Focusable" Value="False" />
+    </Style>
+
 </ResourceDictionary>

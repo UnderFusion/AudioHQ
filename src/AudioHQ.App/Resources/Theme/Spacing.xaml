@@ -29,23 +29,41 @@
     <sys:Double x:Key="Meter.Width">4</sys:Double>
     <sys:Double x:Key="Meter.Height">158</sys:Double>
     <Thickness x:Key="Meter.Margin">0,16,0,0</Thickness>
-    <sys:Double x:Key="Options.DelayNameWidth">104</sys:Double>
+    <sys:Double x:Key="Options.DelayNameWidth">120</sys:Double>
     <sys:Double x:Key="Options.DelayValueWidth">46</sys:Double>
-    <sys:Double x:Key="Options.ActionHeight">28</sys:Double>
-    <sys:Double x:Key="Options.ActionWidth">146</sys:Double>
-    <sys:Double x:Key="Options.UpdateWidth">300</sys:Double>
+    <sys:Double x:Key="Options.ContentWidth">372</sys:Double>
     <sys:Double x:Key="Options.TitleBarAllowance">48</sys:Double>
+    <!-- Shared control sizes: every dialog button, input, combo and check-box row is one
+         height, so controls placed side by side always share both edges. -->
+    <sys:Double x:Key="Size.Control">28</sys:Double>
+    <sys:Double x:Key="Size.CheckMark">16</sys:Double>
+    <sys:Double x:Key="Size.RadioDot">6</sys:Double>
+    <sys:Double x:Key="Size.Hairline">1</sys:Double>
+    <sys:Double x:Key="Size.CloseWidth">88</sys:Double>
+    <!-- Vertical fader: thumb height also sets the meter's and unity line's geometry. -->
+    <sys:Double x:Key="Fader.RailWidth">4</sys:Double>
+    <sys:Double x:Key="Fader.ThumbWidth">20</sys:Double>
+    <sys:Double x:Key="Fader.ThumbHeight">11</sys:Double>
+    <sys:Double x:Key="Fader.TickLength">4</sys:Double>
+    <!-- Hover chip behind the EQ pill's sliders glyph. -->
+    <sys:Double x:Key="Pill.ChipSize">20</sys:Double>
+    <!-- EQ presets: Save is as wide as Reset + Delete + their gap, so both rows line up. -->
+    <sys:Double x:Key="Eq.ActionWidth">72</sys:Double>
+    <sys:Double x:Key="Eq.SaveWidth">150</sys:Double>
     <!-- Scenes window: one row per saved scene, so the action buttons and the hotkey capture
          box need a fixed width for the columns to line up across rows. -->
     <sys:Double x:Key="Scenes.WindowWidth">440</sys:Double>
     <sys:Double x:Key="Scenes.ActionWidth">64</sys:Double>
-    <sys:Double x:Key="Scenes.HotkeyWidth">140</sys:Double>
     <sys:Double x:Key="Scenes.SaveWidth">120</sys:Double>
 
     <!-- Uniform insets (all four sides), for Margin/Padding. -->
     <Thickness x:Key="Inset.S">6</Thickness>
     <Thickness x:Key="Inset.M">12</Thickness>
     <Thickness x:Key="Inset.L">24</Thickness>
+    <!-- Inside a dialog's section card. -->
+    <Thickness x:Key="Inset.Section">18,12</Thickness>
+    <!-- Inside a text box, left and right of the text. -->
+    <Thickness x:Key="Inset.Input">10,0</Thickness>
 
     <!-- Directional gaps: the spacing BETWEEN stacked things. -->
     <Thickness x:Key="Gap.BottomXs">0,0,0,3</Thickness>
@@ -54,16 +72,26 @@
     <Thickness x:Key="Gap.TopXs">0,3,0,0</Thickness>
     <Thickness x:Key="Gap.TopS">0,6,0,0</Thickness>
     <Thickness x:Key="Gap.TopM">0,12,0,0</Thickness>
+    <Thickness x:Key="Gap.TopXl">0,18,0,0</Thickness>
     <Thickness x:Key="Gap.TopL">0,24,0,0</Thickness>
+    <!-- A button row closing a section card: clear of the rows above, level with the card inset. -->
+    <Thickness x:Key="Gap.RowAction">0,6,0,6</Thickness>
+    <!-- Two half gaps make one Gap.*S between equal-width neighbours. -->
+    <Thickness x:Key="Gap.LeftXs">3,0,0,0</Thickness>
+    <Thickness x:Key="Gap.RightXs">0,0,3,0</Thickness>
     <Thickness x:Key="Gap.LeftS">6,0,0,0</Thickness>
     <Thickness x:Key="Gap.LeftM">12,0,0,0</Thickness>
+    <!-- Check box or radio mark to its text. -->
+    <Thickness x:Key="Gap.LeftLabel">9,0,0,0</Thickness>
+    <Thickness x:Key="Gap.LeftXl">18,0,0,0</Thickness>
     <Thickness x:Key="Gap.RightS">0,0,6,0</Thickness>
+    <Thickness x:Key="Gap.RightM">0,0,12,0</Thickness>
+
+    <Thickness x:Key="Gap.Divider">0,9,0,9</Thickness>
 
     <!-- A section label sits close to the control it introduces, but well clear of the
          section above it. One token keeps every "label + control" pair identical. -->
     <Thickness x:Key="Gap.SectionLabel">0,18,0,6</Thickness>
-    <!-- Same, for the first section in a dialog (nothing above it to clear). -->
-    <Thickness x:Key="Gap.SectionLabelFirst">0,0,0,6</Thickness>
 
     <!-- Corner radii -->
     <!-- Small controls: scroll thumbs, slider tracks, tight chips. -->
@@ -72,6 +100,8 @@
     <CornerRadius x:Key="Radius.Md">6</CornerRadius>
     <!-- Pills and larger interactive surfaces. -->
     <CornerRadius x:Key="Radius.Lg">8</CornerRadius>
+    <!-- Radio marks: half of Size.CheckMark, a full circle. -->
+    <CornerRadius x:Key="Radius.Round">8</CornerRadius>
     <!-- Strip/panel cards. -->
     <CornerRadius x:Key="Radius.Card">12</CornerRadius>
 

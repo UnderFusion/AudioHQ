@@ -182,12 +182,14 @@ public partial class EqWindow : Window
         {
             if (slider.DataContext is not EqBandViewModel band) continue;
             Point top = slider.TranslatePoint(new Point(slider.ActualWidth / 2, 0), CurveCanvas);
-            double h = slider.ActualHeight;
+            // The thumb centre travels the slider's height less one thumb.
+            double thumb = ThemeResources.Size("Fader.ThumbHeight");
+            double h = slider.ActualHeight - thumb;
             sliderH = h;
-            faderTopY = top.Y;
+            faderTopY = top.Y + thumb / 2;
             // Range is asymmetric (+12 .. -36 dB), so 0 dB is not the fader centre: it sits
             // MaxDb/(MaxDb-MinDb) of the way down from the top (a quarter of the travel).
-            baselineY = top.Y + h * (MaxDb / (MaxDb - MinDb));
+            baselineY = faderTopY + h * (MaxDb / (MaxDb - MinDb));
             xs.Add(top.X);
             amps.Add(h * (band.GainDb / (MaxDb - MinDb))); // pixels = dB * (height / full range)
             qs.Add(band.Q);

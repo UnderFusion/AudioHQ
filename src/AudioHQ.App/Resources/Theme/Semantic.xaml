@@ -19,6 +19,10 @@
     <SolidColorBrush x:Key="Brush.Control" po:Freeze="True" Color="{StaticResource Color.Control}" />
     <SolidColorBrush x:Key="Brush.ComboPopup" po:Freeze="True" Color="{StaticResource Color.ComboPopup}" />
     <SolidColorBrush x:Key="Brush.ScrollTrack" po:Freeze="True" Color="{StaticResource Color.ScrollTrack}" />
+    <!-- Hairline between groups of rows inside a section card. -->
+    <SolidColorBrush x:Key="Brush.Divider" po:Freeze="True" Color="{StaticResource Color.Control}" />
+    <!-- Groove a vertical fader runs in; reads on both the channel and the master card. -->
+    <SolidColorBrush x:Key="Brush.FaderRail" po:Freeze="True" Color="{StaticResource Color.ScrollTrack}" />
 
     <!-- Text -->
     <SolidColorBrush x:Key="Brush.TextPrimary" po:Freeze="True" Color="{StaticResource Color.TextPrimary}" />

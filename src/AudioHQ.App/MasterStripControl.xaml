@@ -8,12 +8,19 @@
             <Grid Height="46">
                 <TextBlock Text="MASTER" VerticalAlignment="Top" HorizontalAlignment="Center"
                            Foreground="{StaticResource Brush.TextPrimary}" FontSize="{StaticResource FontSize.Body}" FontWeight="SemiBold"
-                           Height="20" />
-                <TextBlock Text="{Binding Master.Name}" VerticalAlignment="Top" Margin="0,20,0,0"
+                           Height="16" />
+                <TextBlock Text="{Binding Master.Name}" VerticalAlignment="Top" Margin="0,16,0,0" Height="28"
+                           TextTrimming="CharacterEllipsis"
                            Foreground="{StaticResource Brush.TextMuted}" FontSize="{StaticResource FontSize.Small}"
                            TextWrapping="Wrap" TextAlignment="Center"
-                           ToolTip="Double-click to rename"
                            MouseLeftButtonDown="MasterName_MouseLeftButtonDown">
+                    <TextBlock.ToolTip>
+                        <TextBlock>
+                            <Run Text="{Binding Master.Name, Mode=OneWay}" />
+                            <LineBreak />
+                            <Run Text="Double-click to rename" />
+                        </TextBlock>
+                    </TextBlock.ToolTip>
                     <TextBlock.Style>
                         <Style TargetType="TextBlock">
                             <Style.Triggers>
@@ -24,7 +31,7 @@
                         </Style>
                     </TextBlock.Style>
                 </TextBlock>
-                <TextBox Style="{StaticResource RenameBox}" VerticalAlignment="Top" Margin="0,20,0,0"
+                <TextBox Style="{StaticResource RenameBox}" VerticalAlignment="Top" Margin="0,18,0,0"
                          Visibility="{Binding Master.IsEditing, Converter={StaticResource BoolToVis}}"
                          Text="{Binding Master.Name, UpdateSourceTrigger=LostFocus}"
                          KeyDown="MasterRenameBox_KeyDown" LostFocus="MasterRenameBox_LostFocus"
@@ -35,7 +42,7 @@
             <StackPanel Style="{StaticResource ControlsZone}">
                 <ToggleButton Style="{StaticResource MuteToggle}" IsChecked="{Binding Master.Muted}"
                               ToolTip="Mute the master (the whole mirrored source)" />
-                <ToggleButton Content="EQ" Style="{StaticResource PillToggle}"
+                <ToggleButton Content="EQ" Style="{StaticResource PillToggle}" Margin="{StaticResource Gap.TopS}"
                               Tag="{StaticResource Brush.AccentInfo}" IsEnabled="False" />
             </StackPanel>
             <!-- Fader: balance column left = labels column right, so slider is visually centred. -->

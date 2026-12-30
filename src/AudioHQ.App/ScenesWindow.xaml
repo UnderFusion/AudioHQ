@@ -6,43 +6,45 @@
         SizeToContent="WidthAndHeight"
         WindowStartupLocation="Manual"
         ResizeMode="NoResize"
+        UseLayoutRounding="True"
         ShowInTaskbar="False">
     <!-- Scenes window: save the whole mix under a name, then switch to it from here, the tray
          submenu or a global hotkey. Same dialog surface and spacing tokens as Options. -->
-    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-        <StackPanel Margin="{StaticResource Inset.L}" MinWidth="{StaticResource Scenes.WindowWidth}">
-            <TextBlock Text="Scenes" Style="{StaticResource DialogTitle}"
-                       Margin="{StaticResource Gap.BottomM}" />
+    <ScrollViewer Style="{StaticResource DialogScrollViewer}">
+        <StackPanel Margin="{StaticResource Inset.L}" Width="{StaticResource Scenes.WindowWidth}">
+            <TextBlock Text="Scenes" Style="{StaticResource DialogTitle}" />
 
-            <TextBlock Text="save the current mix" Style="{StaticResource DialogSectionLabel}"
-                       Margin="{StaticResource Gap.SectionLabelFirst}" />
-            <DockPanel>
+            <TextBlock Text="New scene" Style="{StaticResource DialogSectionTitle}" />
+            <Border Style="{StaticResource SectionCard}">
+            <DockPanel Margin="{StaticResource Gap.RowAction}">
                 <Button DockPanel.Dock="Right" Content="Save current mix" Style="{StaticResource DarkButtonAccent}"
-                        Width="{StaticResource Scenes.SaveWidth}" Height="26" Margin="{StaticResource Gap.LeftS}"
+                        Width="{StaticResource Scenes.SaveWidth}" Margin="{StaticResource Gap.LeftS}"
                         Command="{Binding SaveCurrentCommand}"
                         ToolTip="Save the mix as typed here (an existing name is overwritten)"
                         AutomationProperties.Name="Save current mix" />
-                <TextBox Style="{StaticResource DarkTextBox}" Height="26"
+                <TextBox Style="{StaticResource DarkTextBox}"
                          Text="{Binding NewName, UpdateSourceTrigger=PropertyChanged}"
                          KeyDown="NameBox_KeyDown"
                          ToolTip="Scene name (Enter saves, an existing name is overwritten)"
                          AutomationProperties.Name="Scene name" />
             </DockPanel>
+            </Border>
 
-            <TextBlock Text="saved scenes" Style="{StaticResource DialogSectionLabel}"
-                       Margin="{StaticResource Gap.SectionLabel}" />
+            <TextBlock Text="Saved scenes" Style="{StaticResource DialogSectionTitle}" />
 
-            <TextBlock Text="Set up your mix, give it a name and save it." Style="{StaticResource DialogBody}"
-                       TextWrapping="Wrap"
-                       Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}" />
+            <Border Style="{StaticResource SectionCard}"
+                    Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}">
+                <TextBlock Text="Nothing saved yet. Set up your mix, give it a name above and save it."
+                           Style="{StaticResource DialogSectionLabel}" TextWrapping="Wrap"
+                           Margin="{StaticResource Gap.RowAction}" />
+            </Border>
 
-            <ItemsControl ItemsSource="{Binding Rows}">
+            <ItemsControl ItemsSource="{Binding Rows}" Focusable="False">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
-                        <Border Background="{StaticResource Brush.SurfaceRaised}" CornerRadius="{StaticResource Radius.Md}"
-                                Padding="{StaticResource Inset.S}" Margin="{StaticResource Gap.BottomS}">
+                        <Border Style="{StaticResource SectionCard}" Margin="{StaticResource Gap.BottomS}">
                             <StackPanel>
-                                <Grid Margin="{StaticResource Gap.BottomS}">
+                                <Grid Height="{StaticResource Size.Control}">
                                     <TextBlock Text="{Binding Name}"
                                                VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                                                ToolTip="Double-click to rename"
@@ -50,6 +52,7 @@
                                                MouseLeftButtonDown="SceneName_MouseLeftButtonDown">
                                         <TextBlock.Style>
                                             <Style TargetType="TextBlock" BasedOn="{StaticResource DialogBody}">
+                                                <Setter Property="FontWeight" Value="SemiBold" />
                                                 <Style.Triggers>
                                                     <DataTrigger Binding="{Binding IsEditing}" Value="True">
                                                         <Setter Property="Visibility" Value="Collapsed" />
@@ -61,7 +64,7 @@
                                             </Style>
                                         </TextBlock.Style>
                                     </TextBlock>
-                                    <TextBox Style="{StaticResource RenameBox}" Height="24"
+                                    <TextBox Style="{StaticResource RenameBox}" TextAlignment="Left"
                                              Visibility="{Binding IsEditing, Converter={StaticResource BoolToVis}}"
                                              Text="{Binding Name, UpdateSourceTrigger=LostFocus}"
                                              KeyDown="SceneNameBox_KeyDown" LostFocus="SceneNameBox_LostFocus"
@@ -69,33 +72,33 @@
                                              ToolTip="Scene name (Enter renames, Esc cancels)"
                                              AutomationProperties.Name="Rename scene" />
                                 </Grid>
-                                <StackPanel Orientation="Horizontal">
-                                    <Button Content="Apply" Style="{StaticResource DarkButton}" Height="24"
+                                <DockPanel Margin="{StaticResource Gap.RowAction}">
+                                    <Button DockPanel.Dock="Left" Content="Apply" Style="{StaticResource DarkButton}"
                                             Width="{StaticResource Scenes.ActionWidth}"
                                             Command="{Binding ApplyCommand}"
                                             ToolTip="Apply this scene to the mixer"
                                             AutomationProperties.Name="Apply scene" />
-                                    <Button Content="Update" Style="{StaticResource DarkButton}" Height="24"
+                                    <Button DockPanel.Dock="Left" Content="Update" Style="{StaticResource DarkButton}"
                                             Width="{StaticResource Scenes.ActionWidth}" Margin="{StaticResource Gap.LeftS}"
                                             Command="{Binding UpdateCommand}"
                                             ToolTip="Overwrite this scene with the current mix"
                                             AutomationProperties.Name="Update scene" />
-                                    <TextBox Style="{StaticResource DarkTextBox}" Height="24"
-                                             Width="{StaticResource Scenes.HotkeyWidth}" Margin="{StaticResource Gap.LeftS}"
+                                    <Button DockPanel.Dock="Right" Content="Delete" Style="{StaticResource DarkButtonDangerQuiet}"
+                                            Width="{StaticResource Scenes.ActionWidth}" Margin="{StaticResource Gap.LeftS}"
+                                            Command="{Binding DeleteCommand}"
+                                            ToolTip="Delete this scene"
+                                            AutomationProperties.Name="Delete scene" />
+                                    <TextBox Style="{StaticResource DarkTextBox}"
+                                             Margin="{StaticResource Gap.LeftS}"
                                              IsReadOnly="True" Text="{Binding HotkeyText, Mode=OneWay}"
                                              PreviewKeyDown="HotkeyBox_PreviewKeyDown"
                                              GotKeyboardFocus="HotkeyBox_GotKeyboardFocus"
                                              LostKeyboardFocus="HotkeyBox_LostKeyboardFocus"
                                              ToolTip="Click here and press a key combination to set a global hotkey (Backspace or Delete clears it)"
                                              AutomationProperties.Name="Scene hotkey" />
-                                    <Button Content="Delete" Style="{StaticResource DarkButtonDanger}" Height="24"
-                                            Width="{StaticResource Scenes.ActionWidth}" Margin="{StaticResource Gap.LeftS}"
-                                            Command="{Binding DeleteCommand}"
-                                            ToolTip="Delete this scene"
-                                            AutomationProperties.Name="Delete scene" />
-                                </StackPanel>
+                                </DockPanel>
                                 <TextBlock Text="{Binding HotkeyError}" Foreground="{StaticResource Brush.AccentNegative}"
-                                           FontSize="{StaticResource FontSize.Small}" Margin="{StaticResource Gap.TopXs}"
+                                           FontSize="{StaticResource FontSize.Small}" TextWrapping="Wrap" Margin="{StaticResource Gap.BottomS}"
                                            Visibility="{Binding HasHotkeyError, Converter={StaticResource BoolToVis}}" />
                             </StackPanel>
                         </Border>
@@ -104,7 +107,7 @@
             </ItemsControl>
 
             <Button Content="Close" Style="{StaticResource DarkButtonAccent}" Click="Close_Click"
-                    Width="80" Height="28" HorizontalAlignment="Right" Margin="{StaticResource Gap.TopM}"
+                    Width="{StaticResource Size.CloseWidth}" HorizontalAlignment="Right" Margin="{StaticResource Gap.TopXl}"
                     ToolTip="Close the Scenes window" AutomationProperties.Name="Close" />
         </StackPanel>
     </ScrollViewer>

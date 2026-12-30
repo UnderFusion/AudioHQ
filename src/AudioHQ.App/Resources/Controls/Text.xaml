@@ -1,7 +1,7 @@
 <!--
-    Shared text roles for the dialog windows (Options, EQ).
+    Shared text roles for the dialog windows (Options, Scenes, EQ).
 
-    Both windows repeated the same title and lowercase section-label patterns inline. Naming
+    The windows repeated the same title and section-label patterns inline. Naming
     the role here is what stops the same label drifting to a different size or shade in one
     window only.
 -->
@@ -15,7 +15,15 @@
         <Setter Property="FontWeight" Value="Bold" />
     </Style>
 
-    <!-- Dim lowercase label introducing a group of controls ("source", "latency", "presets"). -->
+    <!-- Heading above a section card ("Audio", "Outputs", "Presets"). -->
+    <Style x:Key="DialogSectionTitle" TargetType="TextBlock">
+        <Setter Property="Foreground" Value="{StaticResource Brush.TextPrimary}" />
+        <Setter Property="FontSize" Value="{StaticResource FontSize.BodyStrong}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Margin" Value="{StaticResource Gap.SectionLabel}" />
+    </Style>
+
+    <!-- Dim label naming one field inside a card ("Source device", "Latency"). -->
     <Style x:Key="DialogSectionLabel" TargetType="TextBlock">
         <Setter Property="Foreground" Value="{StaticResource Brush.TextMuted}" />
         <Setter Property="FontSize" Value="{StaticResource FontSize.BodyStrong}" />

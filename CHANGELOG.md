@@ -3,6 +3,15 @@
 All notable changes to AudioHQ. One entry per version bump
 (see the repository versioning conventions - patch bump on every edit batch).
 
+## 0.5.43 - 2026-12-30
+
+- Options, Scenes and the equalizer now share one layout: titled section cards, dividers,
+  equal row heights and check boxes, radio buttons and inputs in the app's dark style.
+- Restyled the vertical faders and lined up the master strip with the channel strips.
+- Fixed the EQ editor icon vanishing on hover while EQ is on.
+- Fixed two preset names drawn over each other for unsaved EQ changes, and the 0 dB line
+  sitting slightly above the fader centres.
+
 ## 0.5.42 - 2026-12-30
 
 - Fixed left and right swapping for a moment when stale audio was skipped mid-frame.

@@ -532,9 +532,15 @@ it touches per-application Windows volumes, not the capture/fan-out pipeline.
   way code gets a theme value, and it throws on a missing key. Never re-declare a
   colour in C# with a fallback - that is how the fader ramp, the knob and the tray
   dot each ended up with their own drifting green.
+- **Dialogs share one skeleton.** Options, Scenes and EQ are a `DialogTitle`, then one
+  `DialogSectionTitle` + `SectionCard` per topic, with a `SectionDivider` between groups
+  inside a card. Every control row is `Size.Control` tall, so neighbours share both edges.
+- **Hover must stay visible in every state.** The EQ glyph sits on a pill that is itself
+  accent blue while EQ is on, so its hover adds a dark chip instead of only turning blue.
 - **Coupled geometry gets a shared token.** Where two places must agree (the EQ
   preset overlay sits on top of the combo's selection text), both read one token
-  (`ComboContentInset`) instead of repeating the number.
+  (`ComboContentInset`) instead of repeating the number. `Fader.ThumbHeight` likewise
+  drives the fader template and the EQ graph's 0 dB line.
 
 ## Portable updates
 

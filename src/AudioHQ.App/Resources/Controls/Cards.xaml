@@ -21,6 +21,9 @@
         <Setter Property="Background" Value="{StaticResource Brush.SurfaceAccent}" />
         <Setter Property="BorderBrush" Value="{StaticResource Brush.BorderAccent}" />
         <Setter Property="BorderThickness" Value="1" />
+        <!-- One less than StripCard: the border takes the last pixel, so the pills and the
+             fader stay level with the channel strips. -->
+        <Setter Property="Padding" Value="9" />
         <Setter Property="Margin" Value="0" />
     </Style>
 
@@ -35,7 +38,23 @@
     <!-- Fixed-height zone above the fader; identical on master and channels so every slider
          starts at the same Y. -->
     <Style x:Key="ControlsZone" TargetType="StackPanel">
-        <Setter Property="Height" Value="60" />
+        <Setter Property="Height" Value="62" />
+    </Style>
+
+    <!-- Dialog section: groups related settings under a DialogSectionTitle. -->
+    <Style x:Key="SectionCard" TargetType="Border">
+        <Setter Property="Background" Value="{StaticResource Brush.SurfaceRaised}" />
+        <Setter Property="CornerRadius" Value="{StaticResource Radius.Card}" />
+        <Setter Property="Padding" Value="{StaticResource Inset.Section}" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+    </Style>
+
+    <!-- Hairline between groups inside a section card. -->
+    <Style x:Key="SectionDivider" TargetType="Border">
+        <Setter Property="Height" Value="{StaticResource Size.Hairline}" />
+        <Setter Property="Background" Value="{StaticResource Brush.Divider}" />
+        <Setter Property="Margin" Value="{StaticResource Gap.Divider}" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
     </Style>
 
     <Style x:Key="StripName" TargetType="TextBlock">

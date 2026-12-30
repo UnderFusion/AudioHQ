@@ -7,22 +7,23 @@
         SizeToContent="WidthAndHeight"
         WindowStartupLocation="Manual"
         ResizeMode="NoResize"
+        UseLayoutRounding="True"
         ShowInTaskbar="False">
-    <StackPanel Margin="{StaticResource Inset.L}" MinWidth="300">
+    <!-- Same titled cards as Options: bands, low-pass, presets. -->
+    <StackPanel Margin="{StaticResource Inset.L}">
         <TextBlock Text="{Binding Name, StringFormat='Equalizer - {0}'}"
-                   Style="{StaticResource DialogTitle}"
-                   Margin="{StaticResource Gap.BottomM}" />
+                   Style="{StaticResource DialogTitle}" />
 
+        <TextBlock Text="Bands" Style="{StaticResource DialogSectionTitle}" />
+        <Border Style="{StaticResource SectionCard}">
+        <StackPanel>
         <DockPanel>
-            <CheckBox Content="Enable EQ" DockPanel.Dock="Left" Cursor="Hand"
-                      Foreground="{StaticResource Brush.TextPrimary}" VerticalAlignment="Center"
+            <CheckBox Content="Enable EQ" DockPanel.Dock="Left" Style="{StaticResource DialogCheckBox}"
                       IsChecked="{Binding Eq.Enabled}" />
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                <RadioButton Content="3 bands" GroupName="bands" Cursor="Hand"
-                             Foreground="{StaticResource Brush.TextPrimary}" VerticalAlignment="Center"
+                <RadioButton Content="3 bands" GroupName="bands" Style="{StaticResource DialogRadioButton}"
                              IsChecked="{Binding Eq.Is3Band}" />
-                <RadioButton Content="6 bands" GroupName="bands" Cursor="Hand" Margin="{StaticResource Gap.LeftM}"
-                             Foreground="{StaticResource Brush.TextPrimary}" VerticalAlignment="Center"
+                <RadioButton Content="6 bands" GroupName="bands" Style="{StaticResource DialogRadioButton}" Margin="{StaticResource Gap.LeftXl}"
                              IsChecked="{Binding Eq.Is6Band}" />
             </StackPanel>
         </DockPanel>
@@ -30,7 +31,7 @@
         <!-- Graphic-EQ graph: faders spread evenly across the width, a green 0 dB baseline
              aligned to the fader centres, and a response curve drawn behind them. The
              baseline and curve are rendered in code-behind (see RedrawCurve). -->
-        <Border Margin="{StaticResource Gap.TopM}" Background="{StaticResource Brush.SurfaceRaised}" CornerRadius="{StaticResource Radius.Lg}" Padding="{StaticResource Inset.M}">
+        <Border Style="{StaticResource SectionDivider}" />
             <Grid x:Name="GraphArea" Width="360" Height="248">
                 <!-- Curve canvas only spans the fader region; the knobs sit below it. -->
                 <Canvas x:Name="CurveCanvas" ClipToBounds="True" IsHitTestVisible="False"
@@ -47,11 +48,9 @@
                                 <TextBlock Text="{Binding GainText}" TextAlignment="Center"
                                            Foreground="{StaticResource Brush.TextMuted}" FontSize="{StaticResource FontSize.Small}"
                                            Height="18" />
-                                <Slider Orientation="Vertical" Height="150" Width="30"
-                                        HorizontalAlignment="Center"
+                                <Slider Style="{StaticResource BandFader}"
                                         Minimum="{x:Static local:EqWindow.MinDb}" Maximum="{x:Static local:EqWindow.MaxDb}" Value="{Binding GainDb}"
-                                        TickPlacement="Both" Ticks="12,0,-12,-24,-36"
-                                        IsSnapToTickEnabled="False" IsMoveToPointEnabled="True"
+                                        Ticks="12,0,-12,-24,-36"
                                         ToolTip="Double-click to reset to 0 dB"
                                         PreviewMouseLeftButtonDown="BandSlider_PreviewMouseLeftButtonDown" />
                                 <TextBlock Text="{Binding Label}" TextAlignment="Center"
@@ -72,54 +71,73 @@
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
             </Grid>
+        </StackPanel>
         </Border>
 
         <!-- Bass-only high-cut: pass the deep low end, roll everything above the cutoff off.
              The right tool for a bass shaker. Applies on top of the peaking bands above. -->
-        <Border Margin="{StaticResource Gap.TopM}" Background="{StaticResource Brush.SurfaceRaised}" CornerRadius="{StaticResource Radius.Lg}" Padding="{StaticResource Inset.M}">
+        <TextBlock Text="Low-pass" Style="{StaticResource DialogSectionTitle}" />
+        <Border Style="{StaticResource SectionCard}">
             <StackPanel>
                 <DockPanel>
-                    <CheckBox Content="Bass-only (low-pass)" DockPanel.Dock="Left" Cursor="Hand"
-                              Foreground="{StaticResource Brush.TextPrimary}" VerticalAlignment="Center"
+                    <CheckBox Content="Bass-only (low-pass)" DockPanel.Dock="Left" Style="{StaticResource DialogCheckBox}"
                               IsChecked="{Binding Eq.LowPassEnabled}"
                               ToolTip="Cut everything above the cutoff - keep only the low bass for a shaker" />
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right"
                                 IsEnabled="{Binding Eq.LowPassEnabled}">
-                        <RadioButton Content="12 dB/oct" GroupName="slope" Cursor="Hand"
-                                     Foreground="{StaticResource Brush.TextPrimary}" VerticalAlignment="Center"
+                        <RadioButton Content="12 dB/oct" GroupName="slope" Style="{StaticResource DialogRadioButton}"
                                      IsChecked="{Binding Eq.Is12dB}" />
-                        <RadioButton Content="24 dB/oct" GroupName="slope" Cursor="Hand" Margin="{StaticResource Gap.LeftM}"
-                                     Foreground="{StaticResource Brush.TextPrimary}" VerticalAlignment="Center"
+                        <RadioButton Content="24 dB/oct" GroupName="slope" Style="{StaticResource DialogRadioButton}" Margin="{StaticResource Gap.LeftXl}"
                                      IsChecked="{Binding Eq.Is24dB}" />
                     </StackPanel>
                 </DockPanel>
-                <DockPanel Margin="{StaticResource Gap.TopS}" IsEnabled="{Binding Eq.LowPassEnabled}">
+                <DockPanel Height="{StaticResource Size.Control}">
+                    <DockPanel.Style>
+                        <Style TargetType="DockPanel">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Eq.LowPassEnabled}" Value="False">
+                                    <Setter Property="IsEnabled" Value="False" />
+                                    <Setter Property="Opacity" Value="0.4" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </DockPanel.Style>
                     <TextBlock Text="Cutoff" DockPanel.Dock="Left" VerticalAlignment="Center"
-                               Foreground="{StaticResource Brush.TextMuted}" FontSize="{StaticResource FontSize.BodyStrong}" Margin="{StaticResource Gap.RightS}" />
+                               Foreground="{StaticResource Brush.TextMuted}" FontSize="{StaticResource FontSize.BodyStrong}" Margin="{StaticResource Gap.RightM}" />
                     <TextBlock Text="{Binding Eq.LowPassText}" DockPanel.Dock="Right" VerticalAlignment="Center"
                                Foreground="{StaticResource Brush.TextPrimary}" FontSize="{StaticResource FontSize.BodyStrong}" FontWeight="SemiBold"
                                Width="54" TextAlignment="Right" />
                     <Slider Minimum="30" Maximum="500" Value="{Binding Eq.LowPassHz}"
-                            VerticalAlignment="Center" IsMoveToPointEnabled="True"
-                            TickPlacement="BottomRight" Ticks="30,60,80,120,200,300,500" />
+                            Style="{StaticResource AppSlider}" AutomationProperties.Name="Low-pass cutoff" />
                 </DockPanel>
             </StackPanel>
         </Border>
 
         <!-- Presets: selection loads immediately; Reset reverts unsaved edits to the active preset. -->
-        <TextBlock Text="presets" Style="{StaticResource DialogSectionLabel}"
-                   Margin="{StaticResource Gap.SectionLabel}" />
-        <DockPanel>
+        <TextBlock Text="Presets" Style="{StaticResource DialogSectionTitle}" />
+        <Border Style="{StaticResource SectionCard}">
+        <StackPanel>
+        <DockPanel Margin="{StaticResource Gap.TopS}">
             <Button x:Name="DeletePresetButton" DockPanel.Dock="Right"
-                    Style="{StaticResource DarkButtonDanger}" Content="Delete"
-                    Click="DeletePreset_Click" Width="64" Height="26" Margin="{StaticResource Gap.LeftS}" />
+                    Style="{StaticResource DarkButtonDangerQuiet}" Content="Delete"
+                    Click="DeletePreset_Click" Width="{StaticResource Eq.ActionWidth}" Margin="{StaticResource Gap.LeftS}" />
             <Button x:Name="ResetPresetButton" DockPanel.Dock="Right"
                     Style="{StaticResource DarkButton}" Content="Reset" IsEnabled="False"
-                    Click="ResetPreset_Click" Width="64" Height="26" Margin="{StaticResource Gap.LeftS}" />
+                    Click="ResetPreset_Click" Width="{StaticResource Eq.ActionWidth}" Margin="{StaticResource Gap.LeftS}" />
             <Grid>
-                <ComboBox x:Name="PresetCombo" Style="{StaticResource DarkCombo}" Height="26"
+                <ComboBox x:Name="PresetCombo"
                           ItemsSource="{Binding EqPresets.Presets}"
                           SelectionChanged="PresetCombo_SelectionChanged">
+                    <ComboBox.Style>
+                        <Style TargetType="ComboBox" BasedOn="{StaticResource DarkCombo}">
+                            <Style.Triggers>
+                                <!-- The status label below takes over the selection text. -->
+                                <DataTrigger Binding="{Binding Visibility, ElementName=PresetStatusLabel}" Value="Visible">
+                                    <Setter Property="Foreground" Value="Transparent" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </ComboBox.Style>
                     <ComboBox.ItemTemplate>
                         <DataTemplate>
                             <TextBlock Text="{Binding Name}" />
@@ -133,18 +151,19 @@
                            Visibility="Collapsed" />
             </Grid>
         </DockPanel>
-        <DockPanel Margin="{StaticResource Gap.TopS}">
+        <DockPanel Margin="{StaticResource Gap.RowAction}">
             <Button x:Name="SavePresetButton" DockPanel.Dock="Right"
                     Style="{StaticResource DarkButtonSuccess}" Content="Save preset"
-                    Click="SavePreset_Click" Width="134" Height="26" Margin="{StaticResource Gap.LeftS}" />
-            <TextBox x:Name="PresetName" Style="{StaticResource DarkTextBox}" Height="26"
+                    Click="SavePreset_Click" Width="{StaticResource Eq.SaveWidth}" Margin="{StaticResource Gap.LeftS}" />
+            <TextBox x:Name="PresetName" Style="{StaticResource DarkTextBox}"
                      ToolTip="New preset name (existing name overwrites)"
                      TextChanged="PresetName_TextChanged" />
         </DockPanel>
-
-        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="{StaticResource Gap.TopM}">
-            <Button Content="Close" Style="{StaticResource DarkButtonAccent}" Click="Close_Click"
-                    Width="80" Height="28" />
         </StackPanel>
+        </Border>
+
+        <Button Content="Close" Style="{StaticResource DarkButtonAccent}" Click="Close_Click"
+                Width="{StaticResource Size.CloseWidth}" HorizontalAlignment="Right"
+                Margin="{StaticResource Gap.TopXl}" />
     </StackPanel>
 </Window>

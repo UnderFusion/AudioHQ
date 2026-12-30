@@ -58,13 +58,13 @@ src/
         Motion.xaml          animation durations + shared easing
       Tokens.xaml            converters + coupled app-mixer/combo geometry
       Controls/              one file per control family, keyed styles only
-        Text.xaml            shared dialog title/section-label/body text roles
-        Cards.xaml           strip/master/add cards, controls zone, strip name
+        Text.xaml            shared dialog title/section-title/field-label/body text roles
+        Cards.xaml           strip/master/add cards, dialog section card + divider, strip name
         Buttons.xaml         dark dialog buttons + glyph buttons (icon/gear/pin)
         Toggles.xaml         ON/MUTE/EQ pills, app mute glyph, tray-focus dot
-        Sliders.xaml         vertical fader, scale label, app-mixer fader
+        Sliders.xaml         vertical fader template (strips, EQ), scale label, app-mixer fader
         ScrollBars.xaml      ONE scrollbar template (base + named/global variants)
-        Inputs.xaml          text boxes, rename box, combo box
+        Inputs.xaml          text boxes, rename box, check box, radio button, combo box
     LevelBar.cs              thin self-drawn level meter
     MeterBallistics.cs       pure meter scale, rise and fall
     MasterStripControl.xaml(.cs) source master strip UI and unity-line positioning

@@ -157,13 +157,13 @@
                         </ToggleButton>
                         <!-- One pill: clicking the body toggles EQ; the gear sits
                              inside at the right edge and opens the editor. -->
-                        <Grid Margin="0,6,0,0">
+                        <Grid Margin="{StaticResource Gap.TopS}">
                             <ToggleButton Style="{StaticResource EqPillToggle}"
                                           IsChecked="{Binding EqEnabled, Mode=TwoWay}"
                                           ToolTip="Toggle EQ on/off" />
                             <!-- Sliders glyph (distinct from the options gear); opens the EQ editor. -->
                             <Button Style="{StaticResource PillGearButton}" HorizontalAlignment="Right"
-                                    Width="26" Height="26" Margin="0,0,2,0" Click="ChannelEq_Click" />
+                                    Width="26" Height="26" Click="ChannelEq_Click" AutomationProperties.Name="Open the EQ editor" />
                         </Grid>
                     </StackPanel>
                     <!-- Fader zone: double-click anywhere here resets gain to 100%. -->

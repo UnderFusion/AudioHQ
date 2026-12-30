@@ -67,7 +67,7 @@ information before sharing excerpts.
 
 ## Updates and settings
 
-Open **Options**, then choose **Check for updates** under **about & updates**.
+Open **Options**, then choose **Check for updates** under **About and updates**.
 Startup checks are off by default. Checks contact GitHub Releases without
 sending audio, device names or settings. On the portable build, **Install and
 restart** asks for confirmation before downloading. Playback pauses during restart.
