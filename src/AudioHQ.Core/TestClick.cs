@@ -11,19 +11,22 @@ public sealed class TestClick : IDisposable
 {
     private readonly MMDevice _device;
     private readonly WasapiOut _player;
+    private readonly Action _stopped;
     private int _disposed;
 
-    private TestClick(MMDevice device, WasapiOut player)
+    private TestClick(MMDevice device, WasapiOut player, Action stopped)
     {
+        _stopped = stopped;
         _device = device;
         _player = player;
     }
 
-    /// <summary>Raised when the device goes away. May fire on an audio thread.</summary>
-    public event Action? Stopped;
-
-    /// <summary>Opens its own instance of the endpoint. Throws when the device is unavailable.</summary>
-    public static TestClick Start(string deviceId)
+    /// <summary>
+    /// Opens its own instance of the endpoint. Throws when the device is unavailable.
+    /// <paramref name="stopped"/> runs when the device goes away, possibly on an audio thread
+    /// and possibly before this method returns.
+    /// </summary>
+    public static TestClick Start(string deviceId, Action stopped)
     {
         var device = AudioDevices.FindRenderById(deviceId) ?? throw new InvalidOperationException("The source is offline.");
         WasapiOut? player = null;
@@ -31,7 +34,7 @@ public sealed class TestClick : IDisposable
         {
             player = new WasapiOut(device, AudioClientShareMode.Shared, true, 50);
             player.Init(new ClickSignal());
-            var click = new TestClick(device, player);
+            var click = new TestClick(device, player, stopped);
             player.PlaybackStopped += click.OnStopped;
             player.Play();
             Log.Write("TestClick: started on the source device");
@@ -47,7 +50,7 @@ public sealed class TestClick : IDisposable
 
     private void OnStopped(object? sender, StoppedEventArgs e)
     {
-        if (Volatile.Read(ref _disposed) == 0) Stopped?.Invoke();
+        if (Volatile.Read(ref _disposed) == 0) _stopped();
     }
 
     public void Dispose()

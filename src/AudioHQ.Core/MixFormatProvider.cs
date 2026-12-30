@@ -23,7 +23,7 @@ internal sealed class MixFormatProvider(ISampleProvider source, WaveFormat mixFo
         return bytes;
     }
 
-    private static bool IsFloat(WaveFormat format) => format.BitsPerSample == 32 &&
+    internal static bool IsFloat(WaveFormat format) => format.BitsPerSample == 32 &&
         (format.Encoding == WaveFormatEncoding.IeeeFloat ||
          format is WaveFormatExtensible { SubFormat: var sub } && sub == NAudio.Dmo.AudioMediaSubtypes.MEDIASUBTYPE_IEEE_FLOAT);
 }

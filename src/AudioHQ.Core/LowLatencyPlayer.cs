@@ -60,6 +60,9 @@ internal sealed class LowLatencyPlayer(string deviceId, int queueMs) : IWavePlay
     public void Stop()
     {
         _stop.Set();
+        // A thread still stuck inside the driver has already cost Init its timeout. It sees
+        // the stop signal as soon as the driver lets go.
+        if (!_opened.Task.IsCompleted) return;
         // PlaybackStopped is raised on the render thread. A handler may stop the player.
         if (_thread is { } thread && thread != Thread.CurrentThread) thread.Join(OpenTimeout);
     }
@@ -69,9 +72,10 @@ internal sealed class LowLatencyPlayer(string deviceId, int queueMs) : IWavePlay
         IAudioClient3? client = null;
         IAudioRenderClient? render = null;
         Exception? error = null;
+        // Outlives the client below: a running stream may signal it until it is released.
+        using var wake = new EventWaitHandle(false, EventResetMode.AutoReset);
         try
         {
-            using var wake = new EventWaitHandle(false, EventResetMode.AutoReset);
             client = Activate(deviceId);
             uint queue = Open(client, source.WaveFormat, wake);
             render = GetRenderClient(client);

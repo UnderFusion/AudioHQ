@@ -117,8 +117,10 @@ public sealed class PlaybackToolsViewModel : ViewModelBase, IDisposable
         if (_engine.SourceId is not { } source) return;
         try
         {
-            var click = TestClick.Start(source);
-            click.Stopped += () => UiDispatcher.Post(() => { if (ReferenceEquals(_click, click)) StopClick(); });
+            // Posted, so a device lost during Start is still handled after _click is set.
+            TestClick? click = null;
+            click = TestClick.Start(source,
+                () => UiDispatcher.Post(() => { if (ReferenceEquals(_click, click)) StopClick(); }));
             _click = click;
         }
         catch (Exception ex)

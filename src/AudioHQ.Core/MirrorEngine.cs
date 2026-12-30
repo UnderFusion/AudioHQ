@@ -148,7 +148,7 @@ public sealed class MirrorEngine : IDisposable
         private readonly Lock _publication = new();
         private volatile StoppedEventArgs? _stopped;
         private volatile OutputChannel[] _outputs = [];
-        private readonly bool _isFloat = capture.WaveFormat.BitsPerSample == 32;
+        private readonly bool _isFloat = MixFormatProvider.IsFloat(capture.WaveFormat);
 
         public IAudioEndpoint Source => source;
         public string SourceId => id;

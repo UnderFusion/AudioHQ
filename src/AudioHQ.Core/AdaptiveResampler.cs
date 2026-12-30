@@ -164,12 +164,15 @@ public sealed class AdaptiveResampler : ISampleProvider
 
     private void Skip(double seconds)
     {
-        int remaining = (int)(seconds * _nominalInRate) * _channels;
+        int remaining = (int)(seconds * _nominalInRate);
         if (_skipBuffer.Length == 0) _skipBuffer = new float[1024 * _channels];
         while (remaining > 0)
         {
-            int read = _source.Read(_skipBuffer, 0, Math.Min(remaining, _skipBuffer.Length));
-            if (read <= 0) break;
+            // Pull whole frames: a frame held back by a short read belongs to the skipped
+            // audio, and joining it to later samples would swap the channels.
+            int iterations = 0;
+            int read = PullFrames(_skipBuffer, 0, Math.Min(remaining, _skipBuffer.Length / _channels), ref iterations);
+            if (read == 0) break;
             remaining -= read;
         }
         _notice?.Invoke($"skipped {seconds * 1000:0}ms of stale audio");

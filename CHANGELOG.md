@@ -3,6 +3,12 @@
 All notable changes to AudioHQ. One entry per version bump
 (see the repository versioning conventions - patch bump on every edit batch).
 
+## 0.5.42 - 2026-12-30
+
+- Fixed left and right swapping for a moment when stale audio was skipped mid-frame.
+- An output whose driver hangs while opening no longer blocks the app twice as long.
+- Tightened low-latency shutdown order and test click handling when the source disappears.
+
 ## 0.5.41 - 2026-12-30
 
 - Added scenes: save the whole mix and switch it from the app, the tray or a hotkey.
