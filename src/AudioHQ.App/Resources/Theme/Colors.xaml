@@ -20,8 +20,8 @@
     <Color x:Key="Color.TextPrimary">#FFE2E7F0</Color>
     <Color x:Key="Color.TextMuted">#FF8B93A5</Color>
     <Color x:Key="Color.White">#FFFFFFFF</Color>
-    <!-- See-through white: lightens whatever fill it is laid over. -->
-    <Color x:Key="Color.WhiteVeil">#38FFFFFF</Color>
+    <!-- Faint see-through white: lifts whatever fill it is laid over by one step. -->
+    <Color x:Key="Color.WhiteVeil">#14FFFFFF</Color>
     <!-- Drop shadows only. Not a surface: the palette's darkest fill is Color.Background, and
          a shadow tinted to it would wash out against the panel it is meant to lift away from. -->
     <Color x:Key="Color.Black">#FF000000</Color>

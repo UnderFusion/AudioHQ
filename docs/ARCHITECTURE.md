@@ -536,7 +536,7 @@ it touches per-application Windows volumes, not the capture/fan-out pipeline.
   `DialogSectionTitle` + `SectionCard` per topic, with a `SectionDivider` between groups
   inside a card. Every control row is `Size.Control` tall, so neighbours share both edges.
 - **Hover must stay visible in every state.** The EQ glyph sits on a pill that is itself
-  accent blue while EQ is on, so its hover lightens the pill's right end (`Brush.PillHover`)
+  accent blue while EQ is on, so its hover lifts the pill's right end one faint step (`Brush.PillHover`)
   instead of turning the glyph blue.
 - **Icons are sized on the Path.** Use `Stretch="Uniform"` with a `Size.Glyph*` token. A
   Viewbox around a Path keeps the path's origin offset and draws the icon off centre.

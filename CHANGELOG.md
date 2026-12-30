@@ -3,6 +3,13 @@
 All notable changes to AudioHQ. One entry per version bump
 (see the repository versioning conventions - patch bump on every edit batch).
 
+## 0.6.0 - 2026-12-31
+
+- Rounds up the 0.5.40 to 0.5.44 work: about a third of the old mirror latency, a limiter,
+  mixed speaker layouts, scenes, level meters, optional output delay and restyled dialogs.
+- Softened the EQ editor hover to one step above the pill's own colour.
+- Refreshed the mixer picture on the GitHub page.
+
 ## 0.5.44 - 2026-12-30
 
 - The EQ editor icon has a cleaner hover: the pill's right end lightens instead of showing
