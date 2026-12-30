@@ -585,7 +585,8 @@ with its backup retained. See [verification](VERIFICATION.md) for recovery.
   capture callback and cut audio to every other output. The guard takes no lock
   and costs nothing on the happy path - it runs on the capture thread ~100x/s.
 - `Log.Write` appends to `audiohq.log` beside the executable and swallows
-  failures. At 2 MB `LogFile` moves it to `audiohq.old.log`, replacing the previous one. Audio callbacks use `CallbackLog`, a bounded queue of 32 messages
+  failures. At 2 MB `LogFile` moves it to `audiohq.old.log`, replacing the previous one.
+  A backup over twice the limit (left by a version without one) is deleted. Audio callbacks use `CallbackLog`, a bounded queue of 32 messages
   drained asynchronously. Excess messages can be dropped under load.
 - Teardown never throws. `MirrorEngine.Stop` guards each step (stop capture,
   dispose capture, dispose outputs, dispose source) individually and logs what

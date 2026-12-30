@@ -76,6 +76,30 @@ public sealed class LogFileTests : IDisposable
     }
 
     [Fact]
+    public void HugeLogFromAnOldVersionIsNotKeptAsTheBackup()
+    {
+        File.WriteAllText(_path, new string('x', 201));
+        var log = new LogFile(_path, 100);
+
+        log.Append("fresh\n");
+
+        Assert.Equal("fresh\n", File.ReadAllText(_path));
+        Assert.False(File.Exists(_backupPath));
+    }
+
+    [Fact]
+    public void HugeBackupLeftByAnEarlierRotationIsRemovedAtStartup()
+    {
+        File.WriteAllText(_path, "current");
+        File.WriteAllText(_backupPath, new string('x', 201));
+
+        _ = new LogFile(_path, 100);
+
+        Assert.Equal("current", File.ReadAllText(_path));
+        Assert.False(File.Exists(_backupPath));
+    }
+
+    [Fact]
     public void RotationOverwritesTheSingleBackup()
     {
         File.WriteAllText(_backupPath, "stale");

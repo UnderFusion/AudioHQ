@@ -3,6 +3,11 @@
 All notable changes to AudioHQ. One entry per version bump
 (see the repository versioning conventions - patch bump on every edit batch).
 
+## 0.6.1 - 2026-12-31
+
+- An oversized log left by a version before 0.5.40 is now deleted instead of being kept as
+  the backup, where it could hold hundreds of MB.
+
 ## 0.6.0 - 2026-12-31
 
 - Rounds up the 0.5.40 to 0.5.44 work: about a third of the old mirror latency, a limiter,
