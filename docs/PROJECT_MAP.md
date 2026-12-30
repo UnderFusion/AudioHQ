@@ -12,14 +12,24 @@ src/
     MirrorEngine.cs          capture + fan-out to N OutputChannels (gain/mute each)
     AudioEndpoint.cs         endpoint interface and live WASAPI capture/player factory
     AudioCleanup.cs          independent best-effort cleanup steps for failed devices
+    EventLoopbackCapture.cs  event-driven loopback capture, one engine period per wake-up
+    AudioThread.cs           multimedia scheduling priority for audio threads
     CallbackLog.cs           bounded asynchronous diagnostics for audio callbacks
     OutputChannel.cs         one mirrored WASAPI output path with EQ/gain/resampler
     EqSettings.cs            persisted EQ state (enable, bands, gains, Q, low-pass)
     EqBands.cs               fixed 3/6-band centre frequencies, Q and fader ranges
     EqualizerProvider.cs     the live EQ filter chain (peaking biquads + low-pass)
     EngineTunables.cs        engine tuning numbers in one place, with the reasoning
-    ChannelCountMismatchException.cs source/device channel-count mismatch (named failure)
+    OutputPlayer.cs          picks low-latency, event or push playback and its pull size
+    LowLatencyPlayer.cs      render client for short shared-mode engine periods
+    AudioClient3Interop.cs   the Core Audio COM calls NAudio does not expose
+    MixFormatProvider.cs     float signal under the device's own mix format
+    ChannelMapper.cs         mono/stereo/surround conversion
+    OutputLimiter.cs         clipping protection and level measurement
+    LevelMeter.cs            lock-free peak handover from audio to UI
+    DelayLine.cs             optional click-free output delay
     AdaptiveResampler.cs     per-output drift compensation (holds backlog steady)
+    BacklogGate.cs           start cushion that grows only when a device proves jittery
     LoopbackMirror.cs        single-target compatibility API backed by MirrorEngine
     AudioDevices.cs          WASAPI render-endpoint enumeration
     RenderEndpointWatcher.cs Windows endpoint and default-device notifications
@@ -28,6 +38,7 @@ src/
     AppSessions.cs           enumerate per-app sessions on the default render device
     IAppSessionInfo.cs       session identity slice consumed by the app-mixer reconcile rules
     AppVersion.cs            exposes Directory.Build.props version to UIs
+    LogFile.cs               size-limited log file with one backup
     Log.cs                   file logger -> audiohq.log next to the exe
   AudioHQ.App/               WPF GUI
     App.xaml(.cs)            entry point: creates the window, logs unhandled exceptions
@@ -121,6 +132,11 @@ tests/
   AudioHQ.Tests/             xUnit tests with fake audio clients, isolated files and HTTP responses
     MirrorEngineTests.cs     lifecycle races, ownership and first-packet mute
     OutputChannelTests.cs    player failures, push fallback and teardown
+    BacklogGateTests.cs      start cushion, jitter growth, pauses and stale audio
+    OutputLimiterTests.cs    ceiling, recovery, channel linking and meter peaks
+    ChannelMapperTests.cs    fold-down, spread and unusual channel counts
+    DelayLineTests.cs        exact offset, fades and bypass
+    LogFileTests.cs          rotation and locked files
     AdaptiveResamplerTests.cs short reads, offsets, interleaved frames and silence
     SignalPathTests.cs       mono, stereo and multichannel EQ equivalence
     SourceRecoveryPolicyTests.cs timed retries and stable default selection

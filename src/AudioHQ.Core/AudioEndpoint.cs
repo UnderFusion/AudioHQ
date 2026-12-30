@@ -15,7 +15,7 @@ internal interface IAudioEndpoint : IDisposable
     string Name { get; }
     IWaveIn OpenCapture();
     WaveFormat GetMixFormat();
-    IWavePlayer OpenPlayer(bool useEventSync, int latencyMs);
+    IWavePlayer OpenPlayer(PlayerMode mode, int latencyMs);
 }
 
 internal sealed class AudioEndpoint(MMDevice device) : IAudioEndpoint
@@ -23,7 +23,7 @@ internal sealed class AudioEndpoint(MMDevice device) : IAudioEndpoint
     public MMDevice Device => device;
     public string Id => device.ID;
     public string Name => device.FriendlyName;
-    public IWaveIn OpenCapture() => new WasapiLoopbackCapture(device);
+    public IWaveIn OpenCapture() => new EventLoopbackCapture(device);
 
     public WaveFormat GetMixFormat()
     {
@@ -33,8 +33,9 @@ internal sealed class AudioEndpoint(MMDevice device) : IAudioEndpoint
         finally { AudioCleanup.Try(client.Dispose, "OutputChannel: mix-format client dispose"); }
     }
 
-    public IWavePlayer OpenPlayer(bool useEventSync, int latencyMs) =>
-        new WasapiOut(device, AudioClientShareMode.Shared, useEventSync, latencyMs);
+    public IWavePlayer OpenPlayer(PlayerMode mode, int latencyMs) => mode == PlayerMode.LowLatency
+        ? new LowLatencyPlayer(device.ID, latencyMs)
+        : new WasapiOut(device, AudioClientShareMode.Shared, mode == PlayerMode.EventSync, latencyMs);
 
     public void Dispose() => device.Dispose();
 }

@@ -12,6 +12,7 @@ internal sealed class FakeEndpoint(string? id = null) : IAudioEndpoint
     public string Name => Id;
     public int DisposeCount { get; private set; }
     public FakeCapture Capture { get; } = new();
+    public FakePlayer LowLatencyPlayer { get; } = new();
     public FakePlayer EventPlayer { get; } = new();
     public FakePlayer PushPlayer { get; } = new();
     public int MixChannels { get; init; } = 2;
@@ -19,6 +20,11 @@ internal sealed class FakeEndpoint(string? id = null) : IAudioEndpoint
 
     public IWaveIn OpenCapture() => OpenError is null ? Capture : throw OpenError;
     public WaveFormat GetMixFormat() => WaveFormat.CreateIeeeFloatWaveFormat(48000, MixChannels);
-    public IWavePlayer OpenPlayer(bool useEventSync, int latencyMs) => useEventSync ? EventPlayer : PushPlayer;
+    public IWavePlayer OpenPlayer(PlayerMode mode, int latencyMs) => mode switch
+    {
+        PlayerMode.LowLatency => LowLatencyPlayer,
+        PlayerMode.EventSync => EventPlayer,
+        _ => PushPlayer,
+    };
     public void Dispose() => DisposeCount++;
 }

@@ -29,7 +29,8 @@ public sealed class AdaptiveResampler : ISampleProvider
     private readonly ISampleProvider _source;
     private readonly WdlResampler _resampler;
     private readonly Func<double> _bufferedSeconds;
-    private readonly double _targetSeconds;
+    private readonly BacklogGate _gate;
+    private readonly Action<string>? _notice;
     private readonly double _nominalInRate;
     private readonly int _channels;
     private readonly long _controlFrames; // frames per control tick (~0.2 s)
@@ -38,6 +39,7 @@ public sealed class AdaptiveResampler : ISampleProvider
     private long _windowFrames;
     private double _smoothedTrough;
     private float[] _offsetBuffer = [];
+    private float[] _skipBuffer = [];
     private readonly float[] _partialFrame;
     private int _partialSamples;
 
@@ -47,12 +49,17 @@ public sealed class AdaptiveResampler : ISampleProvider
     /// <param name="targetRate">Output sample rate (the device mix rate).</param>
     /// <param name="bufferedSeconds">Live read of the upstream backlog, in seconds.</param>
     /// <param name="targetSeconds">Trough backlog the controller steers toward.</param>
+    /// <param name="maxGrowthSeconds">How far jitter may raise that target.</param>
+    /// <param name="notice">Receives rare timing corrections on the render thread. Must not block.</param>
     public AdaptiveResampler(ISampleProvider source, int targetRate,
-                             Func<double> bufferedSeconds, double targetSeconds)
+                             Func<double> bufferedSeconds, double targetSeconds,
+                             double maxGrowthSeconds = 0, Action<string>? notice = null)
     {
         _source = source;
         _bufferedSeconds = bufferedSeconds;
-        _targetSeconds = targetSeconds;
+        _gate = new BacklogGate(targetRate, maxGrowthSeconds, notice);
+        _gate.Configure(targetSeconds, targetSeconds);
+        _notice = notice;
         _smoothedTrough = targetSeconds;
         _channels = source.WaveFormat.Channels;
         _partialFrame = new float[_channels];
@@ -70,6 +77,16 @@ public sealed class AdaptiveResampler : ISampleProvider
         _resampler.SetRates(_nominalInRate, targetRate);
     }
 
+    /// <summary>The backlog target, including any growth caused by jitter.</summary>
+    public double TargetSeconds => _gate.Target;
+
+    /// <summary>Set the real timing once the player is known. Call before playback starts.</summary>
+    public void Configure(double targetSeconds, double pullSeconds)
+    {
+        _gate.Configure(targetSeconds, pullSeconds);
+        _smoothedTrough = targetSeconds;
+    }
+
     public int Read(float[] buffer, int offset, int count)
     {
         ArgumentNullException.ThrowIfNull(buffer);
@@ -78,6 +95,15 @@ public sealed class AdaptiveResampler : ISampleProvider
         if (framesRequested == 0) return 0;
 
         double fill = _bufferedSeconds();
+        if (_gate.Hold(fill, framesRequested))
+        {
+            // Playback restarts at the target, so earlier measurements no longer apply.
+            _windowMinFill = double.MaxValue;
+            _windowFrames = 0;
+            _smoothedTrough = _gate.Target;
+            destination[..(framesRequested * _channels)].Clear();
+            return framesRequested * _channels;
+        }
         if (fill < _windowMinFill) _windowMinFill = fill;
 
         // A short input tells WDL to flush. Gather partial reads first, sharing the
@@ -100,6 +126,7 @@ public sealed class AdaptiveResampler : ISampleProvider
             if (useScratch)
                 _offsetBuffer.AsSpan(0, outGot * _channels).CopyTo(destination[written..]);
             framesProduced += outGot;
+            if (inGot < inNeeded && iterations < MaxIterations) _gate.NoteUnderrun();
             if (outGot == 0 || inGot < inNeeded) break;
         }
 
@@ -109,8 +136,19 @@ public sealed class AdaptiveResampler : ISampleProvider
             // Drive the smoothed trough toward target. error < 0 means the low point is
             // dipping toward starvation, so slow down (consume less input) to let it refill;
             // error > 0 means we are carrying needless latency, so speed up to drain it.
-            _smoothedTrough += TroughSmoothing * (_windowMinFill - _smoothedTrough);
-            double error = _smoothedTrough - _targetSeconds;
+            double surplus = _windowMinFill - _gate.Target;
+            if (surplus > EngineTunables.ResyncMarginMs / 1000)
+            {
+                // A whole window never dipped below this, so it is stale delay from a
+                // stall and not a burst that is about to be used.
+                Skip(surplus);
+                _smoothedTrough = _gate.Target;
+            }
+            else
+            {
+                _smoothedTrough += TroughSmoothing * (_windowMinFill - _smoothedTrough);
+            }
+            double error = _smoothedTrough - _gate.Target;
             double correction = Math.Clamp(error * Gain, -MaxCorrection, MaxCorrection);
             _resampler.SetRates(_nominalInRate * (1.0 + correction), WaveFormat.SampleRate);
             _windowMinFill = double.MaxValue;
@@ -122,6 +160,19 @@ public sealed class AdaptiveResampler : ISampleProvider
         int samples = framesRequested * _channels;
         destination[(framesProduced * _channels)..samples].Clear();
         return samples;
+    }
+
+    private void Skip(double seconds)
+    {
+        int remaining = (int)(seconds * _nominalInRate) * _channels;
+        if (_skipBuffer.Length == 0) _skipBuffer = new float[1024 * _channels];
+        while (remaining > 0)
+        {
+            int read = _source.Read(_skipBuffer, 0, Math.Min(remaining, _skipBuffer.Length));
+            if (read <= 0) break;
+            remaining -= read;
+        }
+        _notice?.Invoke($"skipped {seconds * 1000:0}ms of stale audio");
     }
 
     private int PullFrames(float[] buffer, int offset, int frames, ref int iterations)

@@ -39,11 +39,12 @@ Enable **Follow the Windows default output** in **Options** to switch sources wh
 the new default settles. Selecting a specific source pins it. If that device
 disappears, AudioHQ can use a fallback and return when the preferred source is available.
 
-Start with **Low (30 ms)**. Try **Ultra (15 ms)** on a stable wired setup.
+Start with **Low (30 ms)**. Try **Ultra (15 ms)** on a stable wired setup, where
+AudioHQ also uses the driver's short low-latency mode if it has one.
 For crackling audio, try **Balanced (60 ms)** or **Safe (100 ms)**. Changing the
-preset briefly reopens active outputs. These values control buffering. Bluetooth,
-drivers and hardware add their own delay. AudioHQ adjusts each output's sample
-rate slightly to keep the delay from growing over time.
+preset briefly reopens active outputs. Expect roughly 5 to 15 ms on top of the preset.
+Bluetooth, drivers and hardware add their own delay. AudioHQ adjusts each output's
+sample rate slightly to keep the delay from growing over time.
 
 <details>
 <summary><strong>A device disappeared or won't play</strong></summary>

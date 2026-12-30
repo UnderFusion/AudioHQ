@@ -31,15 +31,6 @@ public class AudioErrorMessagesTests
     }
 
     [Fact]
-    public void Describe_NamesTheChannelMismatch()
-    {
-        var ex = new ChannelCountMismatchException(2, 6, new InvalidOperationException("inner"));
-        string message = AudioErrorMessages.Describe(ex);
-        Assert.Contains("2", message);
-        Assert.Contains("6", message);
-    }
-
-    [Fact]
     public void Describe_FallsBackToTheExceptionMessage()
     {
         var ex = new InvalidOperationException("Source device is no longer active.");

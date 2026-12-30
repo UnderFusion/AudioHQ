@@ -15,9 +15,6 @@ public static class AudioErrorMessages
         if (ex is null)
             return "unknown error";
 
-        if (ex is ChannelCountMismatchException mismatch)
-            return mismatch.Message;
-
         if (ex is COMException com)
             return DescribeHResult(com.HResult);
 

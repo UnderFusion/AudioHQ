@@ -3,6 +3,16 @@
 All notable changes to AudioHQ. One entry per version bump
 (see the repository versioning conventions - patch bump on every edit batch).
 
+## 0.5.40 - 2026-12-30
+
+- Cut mirror latency to about a third: measured 109 -> 35 ms on the 30 ms preset and
+  74 -> 26 ms on the 15 ms preset. Capture now wakes for every 10 ms period instead of
+  every 50 ms, and each output keeps only as much audio in reserve as its device needs.
+- Presets up to 15 ms use the driver's short engine periods where available.
+- Added a limiter, so boosted faders and EQ no longer clip.
+- Mono, stereo and surround devices can now be mixed freely.
+- Limited `audiohq.log` to 2 MB plus one older file.
+
 ## 0.5.39 - 2026-12-30
 
 - Refreshed the GitHub overview with the current mixer and EQ, first-run steps,

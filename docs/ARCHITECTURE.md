@@ -34,52 +34,88 @@ and test naming/exception patterns.
 
 ```
 source MMDevice (render endpoint)
-   |  WASAPI loopback capture (WasapiLoopbackCapture, ~10 ms chunks)
+   |  EventLoopbackCapture: event-driven WASAPI loopback, one ~10 ms period per wake-up
    v
-MirrorEngine.OnDataAvailable          [capture thread]
-   |  lock-free: iterates a published snapshot of the outputs
+MirrorEngine.OnDataAvailable          [capture thread, MMCSS "Pro Audio"]
+   |  source level meter, then a lock-free walk over the published outputs
    v  per output:
 OutputChannel.Write
-   |  safety-net backlog check: BufferedDuration > latency+25ms -> ClearBuffer
+   |  stall ceiling only: BufferedDuration > latency+200ms -> ClearBuffer
    v
 BufferedWaveProvider (2 s capacity, DiscardOnBufferOverflow)
-   |
+   |                                  [everything below: render thread]
    v
-AdaptiveResampler                          capture rate -> device mix rate,
-   |                                       ratio nudged to hold backlog at target
+ChannelMapper                              only when the device has FEWER channels
+   v
+AdaptiveResampler + BacklogGate            capture rate -> device mix rate, start
+   |                                       cushion, drift control, stale-audio skip
    v
 EqualizerProvider                          per-channel graphic EQ (3/6 peaking
    |                                       biquads + optional low-pass cascade
    |                                       per audio channel); off = bypass
    v
 VolumeSampleProvider                       GUI gain 0..1.5, mute = volume 0
-   |
    v
-WasapiOut (shared mode, event-sync; push-mode fallback)  -> physical device
+OutputLimiter                              ceiling -0.1 dB, feeds the strip's LevelMeter
+   v
+DelayLine                                  optional 0..500 ms, zero = bypass
+   v
+ChannelMapper                              only when the device has MORE channels
+   v
+MixFormatProvider                          the device's own mix format, incl. speaker mask
+   v
+LowLatencyPlayer (presets up to 15 ms) -> WasapiOut event-sync -> WasapiOut push
 ```
 
 Key decisions:
 
 - **Fan-out at the byte level.** One capture feeds N independent per-device
-  pipelines; each `OutputChannel` owns its buffer, resampler, EQ, gain and `WasapiOut`.
+  pipelines; each `OutputChannel` owns its buffer, resampler, EQ, gain and player.
   A slow/failed device cannot stall the others (worst case it resyncs). The
   capture callback backs this up with a per-output `try/catch`: a channel that
   throws is logged once (`OutputChannel.NoteWriteFailure`) and skipped, so it
   cannot unwind the callback and cut audio to the rest.
-- **Drift compensation (`AdaptiveResampler`).** The capture clock and each
-  output clock run independently, so a fixed-ratio resample lets the backlog
-  slowly creep (delay grows, then a hard flush jumps it back - audible on low
-  latency). Instead, every output runs through `AdaptiveResampler`: it reads the
-  minimum `BufferedDuration` over each control window, smooths it, and steers the resample ratio (a P
-  controller, capped at +/-0.5% - inaudible pitch) to hold the backlog at a
-  target of `latency + 5 ms` - intended to cover a full WASAPI pull plus
-  capture-chunk jitter (a lower target starves the buffer between pulls and feeds
-  silence), low enough to stay under the hard resync. It also performs the base
-  capture-rate -> device-rate conversion, so it always runs even when rates match.
-- **Backlog resync (safety net).** If a device's queue still exceeds
-  `latency + 25 ms` (a stall or large glitch the controller cannot absorb), the
-  buffer is cleared. With drift compensation this no longer fires in normal use.
-  Resync logging is limited to once every five seconds per output.
+- **Latency is a sum, not the preset.** What the listener gets is roughly the
+  capture period (~10 ms), the backlog in front of the player and the buffer inside
+  Windows (the preset). Measured by correlating the loopback of source and output:
+
+  | Route | Preset | 0.5.39 | 0.5.40 |
+  | --- | --- | --- | --- |
+  | virtual cable -> USB adapter | 30 ms | 109 ms | 35 ms |
+  | virtual cable -> USB adapter | 15 ms | 74 ms | 26 ms |
+
+  Most of the gain is `EventLoopbackCapture`. NAudio's own loopback capture polls a
+  100 ms buffer every 50 ms, so every output had to carry 50 ms lumps.
+- **Backlog target (`BacklogGate`).** The target is one device pull plus 5 ms. A pull is
+  the engine period (10 ms, or about 3 ms in low-latency mode), except in push mode,
+  which can take its whole buffer. After any gap the gate plays silence until the
+  target exists AND its margin has elapsed. The second condition matters for sources that
+  deliver large packets: they meet the amount at once but run dry when the next packet is
+  due. When an output still runs dry, and data returns within 250 ms, the target grows by
+  5 ms (at most 60) for as long as that output stays open. A longer gap is a source with
+  nothing to play and costs nothing.
+- **Drift compensation (`AdaptiveResampler`).** The capture clock and each output clock
+  run independently. The resampler takes the minimum backlog of each 0.2 s window,
+  smooths it, and steers the resample ratio (a P controller, capped at +/-0.5% -
+  inaudible pitch) toward the target. It also performs the base rate conversion, so it
+  always runs even when rates match.
+- **Stale audio.** If the minimum of a whole window is 25 ms above the target, the
+  surplus is skipped in one step. Judging the minimum keeps a bursty source from being
+  mistaken for a stall. The writer clears the buffer only when the player has stopped
+  pulling altogether. Timing corrections are logged at most every five seconds per output.
+- **Low-latency mode (`LowLatencyPlayer`).** Presets up to 15 ms ask Windows for a short
+  shared-mode engine period through `IAudioClient3`, which NAudio does not expose
+  (`AudioClient3Interop`). The driver decides: many USB, HDMI and virtual devices offer
+  only 10 ms, and then the regular event-driven player is used. One thread owns all COM
+  objects of the stream from activation to release.
+- **Channel mapping (`ChannelMapper`).** Mono, stereo, quad, 5.1 and 7.1 convert in both
+  directions. Missing speakers fold into the nearest ones at -3 dB, the subwoofer channel
+  is dropped, and stereo stays in the front pair of a surround device. The EQ and limiter
+  run on the smaller channel count.
+- **Limiter (`OutputLimiter`).** The fader reaches 150% and the EQ +12 dB, so peaks can
+  exceed full scale. Gain drops instantly and recovers in about 120 ms, linked across
+  channels, without look-ahead and so without added delay. Audio below the ceiling is
+  bit-identical. NaN and infinity become silence.
 - **Per-channel EQ (`EqualizerProvider`).** A bank of NAudio peaking-EQ biquad
   filters (one per band per audio channel) sits between resampling and gain.
   3-band (100 / 1k / 8k Hz) or 6-band (80 / 200 / 500 / 1.2k / 3k / 8k Hz).
@@ -100,8 +136,8 @@ Key decisions:
   per channel in `settings.json`. The editor draws the response curve as a sum of
   per-band bells whose width follows Q, so it tracks both the gain faders and the
   Q knobs (the low-pass has its own numeric cutoff readout).
-- **Push-mode fallback.** Some drivers (notably NVIDIA HDMI) reject
-  event-driven shared mode; `OutputChannel` retries with `useEventSync:false`.
+- **Player fallback (`OutputPlayer`).** Low-latency, event-driven, then push mode. Some
+  drivers (notably NVIDIA HDMI in the past) reject event-driven shared mode.
 - The GUI, CLI and single-output compatibility API use `MirrorEngine`.
   `StartMirror` opens a single route from fresh endpoint IDs. The engine
   refuses a target equal to the source. It applies the saved gain, mute
@@ -111,7 +147,7 @@ Key decisions:
 
 - WASAPI capture delivers buffers on NAudio's capture thread.
   `MirrorEngine.OnDataAvailable` runs there and only does: read the outputs
-  snapshot, `BufferedWaveProvider.AddSamples` per output. It takes NO lock and
+  snapshot, one peak scan, `BufferedWaveProvider.AddSamples` per output. It takes NO lock and
   does no I/O - a UI-thread add/remove or a slow log write can never stall the
   capture callback. Keep this path allocation-light and fast.
 - `MirrorEngine` serializes start, stop, add and remove through a lifecycle lock.
@@ -120,6 +156,8 @@ Key decisions:
   stop during startup or activation from publishing a dead stream. The packet
   callback checks session identity and reads the volatile array without taking
   either engine lock. A removed output drops late packets.
+- `AudioThread` registers the capture and low-latency render threads with MMCSS, so a busy
+  CPU does not delay them. Level meters cross to the UI through one float (`LevelMeter`).
 - The resampler gathers short input reads within a fixed budget. It keeps
   partial interleaved frames and zeroes any missing output tail. Nonzero
   offsets use reusable scratch space to protect earlier samples during upsampling.
@@ -506,13 +544,8 @@ with its backup retained. See [verification](VERIFICATION.md) for recovery.
   `OutputChannel.NoteWriteFailure`. One sick device therefore cannot unwind the
   capture callback and cut audio to every other output. The guard takes no lock
   and costs nothing on the happy path - it runs on the capture thread ~100x/s.
-- **Channel-count mismatch is a named failure.** When a device's mix format has
-  a different channel count than the capture format, `OutputChannel` throws
-  `ChannelCountMismatchException` (source vs device count) instead of surfacing
-  an opaque format error; `ChannelActivationService` maps it to a status the
-  user can act on.
 - `Log.Write` appends to `audiohq.log` beside the executable and swallows
-  failures. Audio callbacks use `CallbackLog`, a bounded queue of 32 messages
+  failures. At 2 MB `LogFile` moves it to `audiohq.old.log`, replacing the previous one. Audio callbacks use `CallbackLog`, a bounded queue of 32 messages
   drained asynchronously. Excess messages can be dropped under load.
 - Teardown never throws. `MirrorEngine.Stop` guards each step (stop capture,
   dispose capture, dispose outputs, dispose source) individually and logs what

@@ -26,7 +26,8 @@ internal sealed class FakeCapture : IWaveIn
     public Action CopyPacket(float value)
     {
         var handler = DataAvailable;
-        var samples = Enumerable.Repeat(value, 64).ToArray();
+        // 20 ms: enough to fill the start cushion in one packet.
+        var samples = Enumerable.Repeat(value, 48 * 20 * 2).ToArray();
         byte[] bytes = new byte[samples.Length * sizeof(float)];
         Buffer.BlockCopy(samples, 0, bytes, 0, bytes.Length);
         return () => handler?.Invoke(this, new WaveInEventArgs(bytes, bytes.Length));

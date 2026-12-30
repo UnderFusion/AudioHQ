@@ -4,19 +4,29 @@ using NAudio.Wave.SampleProviders;
 
 namespace AudioHQ.Core;
 
-/// <summary>One mirrored output: buffer -> resample -> EQ -> gain/mute -> WASAPI render.</summary>
+/// <summary>
+/// One mirrored output: buffer -> fold down -> resample -> EQ -> gain/mute -> limiter and meter
+/// -> delay -> spread out -> WASAPI render. The middle runs on the smaller of the two channel
+/// counts, so a surround device costs no more than a stereo one.
+/// </summary>
 public sealed class OutputChannel : IDisposable
 {
     private const int ResyncLogIntervalMs = 5000;
+
+    /// <summary>Longest supported <see cref="DelayMs"/>.</summary>
+    public const int MaxDelayMs = EngineTunables.MaxOutputDelayMs;
 
     private readonly IAudioEndpoint _endpoint;
     private readonly BufferedWaveProvider _buffer;
     private readonly EqualizerProvider _equalizer;
     private readonly VolumeSampleProvider _volume;
+    private readonly DelayLine _delay;
+    private readonly AdaptiveResampler _resampler;
     private readonly IWavePlayer _out;
     private readonly TimeSpan _maxBacklog;
     private readonly string _deviceName;
 
+    private int _delayMs;
     private float _gain = 1f;
     private bool _muted;
     private int _disposed;
@@ -47,8 +57,8 @@ public sealed class OutputChannel : IDisposable
         _deviceName = device.Name;
 
         var mixFormat = device.GetMixFormat();
-        _maxBacklog = TimeSpan.FromMilliseconds(latencyMs + EngineTunables.ResyncMarginMs);
-        Log.Write($"OutputChannel: device='{_deviceName}', capture={captureFormat}, deviceMix={mixFormat}, latency={latencyMs}ms, maxBacklog={_maxBacklog.TotalMilliseconds}ms");
+        _maxBacklog = TimeSpan.FromMilliseconds(latencyMs + EngineTunables.StallCeilingMs);
+        Log.Write($"OutputChannel: device='{_deviceName}', capture={captureFormat}, deviceMix={mixFormat}, latency={latencyMs}ms");
 
         _buffer = new BufferedWaveProvider(captureFormat)
         {
@@ -56,51 +66,33 @@ public sealed class OutputChannel : IDisposable
             BufferDuration = TimeSpan.FromSeconds(EngineTunables.BufferSeconds),
         };
 
-        int targetRate = mixFormat.SampleRate;
-        double targetBacklogMs = latencyMs + EngineTunables.TargetBacklogMarginMs;
-        ISampleProvider pipeline = new AdaptiveResampler(
-            _buffer.ToSampleProvider(),
-            targetRate,
+        var signal = _buffer.ToSampleProvider();
+        if (mixFormat.Channels < captureFormat.Channels) signal = new ChannelMapper(signal, mixFormat.Channels);
+        _resampler = new AdaptiveResampler(
+            signal,
+            mixFormat.SampleRate,
             () => _buffer.BufferedDuration.TotalSeconds,
-            targetBacklogMs / 1000.0);
-        Log.Write($"OutputChannel: adaptive resampling {captureFormat.SampleRate} -> {targetRate}, target backlog={targetBacklogMs:0}ms");
+            (latencyMs + EngineTunables.TargetBacklogMarginMs) / 1000,
+            EngineTunables.MaxJitterGrowthMs / 1000,
+            LogTiming);
 
         // Apply the saved mix before the first packet can reach the player. A muted
         // channel must never briefly play at unity during a reconnect.
-        _equalizer = new EqualizerProvider(pipeline);
+        _equalizer = new EqualizerProvider(_resampler);
         _equalizer.Configure(eq);
         _volume = new VolumeSampleProvider(_equalizer);
         _muted = muted;
         Gain = gain;
+        _delay = new DelayLine(new OutputLimiter(_volume, Level));
+        signal = _delay;
+        if (mixFormat.Channels > captureFormat.Channels) signal = new ChannelMapper(signal, mixFormat.Channels);
 
-        // Some drivers (notably NVIDIA HDMI) reject event-driven shared mode; fall back to push mode.
-        try
-        {
-            _out = InitPlayer(useEventSync: true, latencyMs);
-            Log.Write("OutputChannel: event-sync init OK");
-        }
-        catch (Exception ex)
-        {
-            Log.Write($"OutputChannel: event-sync init FAILED: {ex}");
-            try
-            {
-                _out = InitPlayer(useEventSync: false, latencyMs);
-                Log.Write("OutputChannel: push-mode init OK");
-            }
-            catch (Exception pushEx)
-            {
-                // Diagnose the one cause we can name. Checked only now, AFTER both attempts:
-                // pre-empting on a channel-count difference would reject a driver that would
-                // have accepted the format anyway.
-                if (captureFormat.Channels != mixFormat.Channels)
-                {
-                    Log.Write($"OutputChannel '{_deviceName}': channel-count mismatch - " +
-                              $"source is {captureFormat.Channels}ch, device mix is {mixFormat.Channels}ch");
-                    throw new ChannelCountMismatchException(captureFormat.Channels, mixFormat.Channels, pushEx);
-                }
-                throw;
-            }
-        }
+        var opened = OutputPlayer.Open(_endpoint, new MixFormatProvider(signal, mixFormat), latencyMs, _deviceName);
+        _out = opened.Player;
+        double targetMs = opened.PullMs + EngineTunables.TargetBacklogMarginMs;
+        _resampler.Configure(targetMs / 1000, opened.PullMs / 1000);
+        Log.Write($"OutputChannel: {captureFormat.SampleRate}Hz/{captureFormat.Channels}ch -> " +
+                  $"{mixFormat.SampleRate}Hz/{mixFormat.Channels}ch, target backlog={targetMs:0.0}ms");
         try
         {
             _out.PlaybackStopped += OnOutPlaybackStopped;
@@ -111,22 +103,6 @@ public sealed class OutputChannel : IDisposable
         catch
         {
             AbortActivation();
-            throw;
-        }
-    }
-
-    private IWavePlayer InitPlayer(bool useEventSync, int latencyMs)
-    {
-        var player = _endpoint.OpenPlayer(useEventSync, latencyMs);
-        try
-        {
-            player.Init(_volume);
-            return player;
-        }
-        catch
-        {
-            // A disposal failure must not mask Init's error or prevent push-mode fallback.
-            AudioCleanup.Try(player.Dispose, $"OutputChannel '{_deviceName}': failed-init client dispose");
             throw;
         }
     }
@@ -154,6 +130,16 @@ public sealed class OutputChannel : IDisposable
         set { _muted = value; ApplyVolume(); }
     }
 
+    /// <summary>Peak of what this output plays, after EQ, gain and mute.</summary>
+    public LevelMeter Level { get; } = new();
+
+    /// <summary>Extra delay that lines this output up with slower ones.</summary>
+    public int DelayMs
+    {
+        get => _delayMs;
+        set { _delayMs = Math.Clamp(value, 0, EngineTunables.MaxOutputDelayMs); _delay.SetDelay(_delayMs); }
+    }
+
     private void ApplyVolume() => _volume.Volume = _muted ? 0f : _gain;
 
     internal void Write(byte[] buffer, int count)
@@ -162,21 +148,23 @@ public sealed class OutputChannel : IDisposable
         // concurrent RemoveOutput; drop it instead of feeding a dead pipeline.
         if (Volatile.Read(ref _disposed) != 0) return;
 
-        // Safety net only: AdaptiveResampler normally holds the backlog near its target,
-        // but a stall or a big jump (device hiccup, format glitch) can still overrun it.
-        // In that case drop the whole queue rather than let the delay creep up permanently.
+        // Safety net only: the resampler steers the backlog and skips stale audio itself.
+        // This catches a player that stopped pulling, so playback cannot resume seconds late.
         if (_buffer.BufferedDuration > _maxBacklog)
         {
             _buffer.ClearBuffer();
-            // Capture is the only writer. Rate-limit before formatting or queuing anything.
-            long now = Environment.TickCount64;
-            if (now >= _nextResyncLog)
-            {
-                _nextResyncLog = now + ResyncLogIntervalMs;
-                Log.Callbacks.TryWrite($"OutputChannel '{_deviceName}': backlog exceeded {_maxBacklog.TotalMilliseconds}ms, resynced");
-            }
+            LogTiming($"backlog exceeded {_maxBacklog.TotalMilliseconds}ms, cleared");
         }
         _buffer.AddSamples(buffer, 0, count);
+    }
+
+    // Called from both audio threads. Rate-limit before queuing; a rare double line is harmless.
+    private void LogTiming(string what)
+    {
+        long now = Environment.TickCount64;
+        if (now < Volatile.Read(ref _nextResyncLog)) return;
+        Volatile.Write(ref _nextResyncLog, now + ResyncLogIntervalMs);
+        Log.Callbacks.TryWrite($"OutputChannel '{_deviceName}': {what}");
     }
 
     /// <summary>

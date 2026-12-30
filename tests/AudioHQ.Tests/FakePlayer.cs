@@ -24,10 +24,12 @@ internal sealed class FakePlayer : IWavePlayer
         _pipeline = waveProvider;
     }
 
+    /// <summary>First sample of the second 10 ms pull. The first one plays the start cushion.</summary>
     public float PullSample()
     {
-        byte[] bytes = new byte[8 * sizeof(float)];
-        _pipeline!.Read(bytes, 0, bytes.Length);
+        byte[] bytes = new byte[480 * _pipeline!.WaveFormat.BlockAlign];
+        _pipeline.Read(bytes, 0, bytes.Length);
+        _pipeline.Read(bytes, 0, bytes.Length);
         return BitConverter.ToSingle(bytes);
     }
 

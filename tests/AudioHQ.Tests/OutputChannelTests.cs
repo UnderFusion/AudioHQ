@@ -28,7 +28,7 @@ public sealed class OutputChannelTests
     }
 
     [Fact]
-    public void BothModesFailingPreservesMismatchCauseAndCallerOwnership()
+    public void EveryModeFailingReportsTheLastErrorAndKeepsCallerOwnership()
     {
         using var engine = new MirrorEngine();
         engine.Start(new FakeEndpoint());
@@ -37,15 +37,44 @@ public sealed class OutputChannelTests
         output.PushPlayer.InitError = new InvalidOperationException("Push rejected");
         output.PushPlayer.FailDispose = true;
 
-        var error = Assert.Throws<ChannelCountMismatchException>(() => engine.AddOutput(output));
+        var error = Assert.Throws<InvalidOperationException>(() => engine.AddOutput(output));
         engine.Stop();
 
-        Assert.Equal(2, error.SourceChannels);
-        Assert.Equal(6, error.DeviceChannels);
-        Assert.Same(output.PushPlayer.InitError, error.InnerException);
+        Assert.Same(output.PushPlayer.InitError, error);
         Assert.Equal(1, output.EventPlayer.DisposeCount);
         Assert.Equal(1, output.PushPlayer.DisposeCount);
         Assert.Equal(0, output.DisposeCount);
+    }
+
+    [Theory]
+    [InlineData(15, true)]
+    [InlineData(30, false)]
+    public void ShortEnginePeriodsAreTriedOnlyForLowPresetsAndFallBack(int latencyMs, bool tried)
+    {
+        using var engine = new MirrorEngine();
+        engine.Start(new FakeEndpoint());
+        var output = new FakeEndpoint();
+        output.LowLatencyPlayer.InitError = new NotSupportedException("No short period");
+
+        engine.AddOutput(output, latencyMs);
+
+        Assert.Equal(tried ? 1 : 0, output.LowLatencyPlayer.DisposeCount);
+        Assert.Equal(PlaybackState.Playing, output.EventPlayer.PlaybackState);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(6)]
+    [InlineData(8)]
+    public void OutputTakesTheDeviceChannelCount(int channels)
+    {
+        using var engine = new MirrorEngine();
+        engine.Start(new FakeEndpoint());
+        var output = new FakeEndpoint { MixChannels = channels };
+
+        engine.AddOutput(output);
+
+        Assert.Equal(channels, output.EventPlayer.OutputWaveFormat.Channels);
     }
 
     [Fact]
