@@ -75,7 +75,7 @@ src/
         ScrollBars.xaml      ONE scrollbar template (base + named/global variants)
         Inputs.xaml          text boxes, rename box, check box, radio button, combo box
         Windows.xaml         window frame, header buttons, header icons and the drawn logo
-      Cursors/               grab.cur and grabbing.cur, 32 to 96 px
+      Cursors/               grab.cur and grabbing.cur from Mocu (CC0), 32 to 96 px
     LevelBar.cs              thin self-drawn level meter
     FaderScale.cs            keeps labels and the unity line level with the fader's values
     MeterBallistics.cs       pure meter scale, rise and fall

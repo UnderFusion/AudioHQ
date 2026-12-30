@@ -3,6 +3,11 @@
 All notable changes to AudioHQ. One entry per version bump
 (see the repository versioning conventions - patch bump on every edit batch).
 
+## 0.6.3 - 2026-12-31
+
+- New open and closed hand cursors, taken from the Mocu cursor theme (CC0).
+- Strips and app rows also show the closed hand while they are dragged.
+
 ## 0.6.2 - 2026-12-31
 
 - Every window has its own header in the app's style instead of the Windows title bar. The main

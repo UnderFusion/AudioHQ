@@ -309,7 +309,8 @@ advance that count. Actual device loss bypasses this stabilization period.
   still a caption to Windows (`HTCAPTION`), so moving, snapping, the system menu, shadow and
   rounded corners stay native. That also means WPF gets no mouse input there: a button in the
   header must use the `HeaderButton` style to be clickable, and `AppWindow` answers
-  `WM_SETCURSOR` itself to show the open hand. The outer 6 px of a window are its resize edge,
+  `WM_SETCURSOR` itself to show the open hand. Dragged strips and app rows set the closed
+  hand through `GiveFeedback`. The outer 6 px of a window are its resize edge,
   so no control may sit there. Only the main window (`IsPrimary`) minimizes and maximizes.
 - **Header look.** `HeaderSeamless.xaml` and `HeaderRaised.xaml` define the same keys.
   `HeaderTheme` lays the raised one over the default when `MixerSettings.RaisedHeader` is set,
