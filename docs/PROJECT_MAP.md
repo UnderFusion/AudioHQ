@@ -131,6 +131,8 @@ tests/
     UpdateTests.cs           versions, archive validation, replacement and rollback
     ReleaseClientTests.cs    API requests, network failures and redirects
 docs/
+  icon.png                   app icon for the GitHub overview
+  screenshot.png             mixer and EQ preview with example devices
   ARCHITECTURE.md            technical documentation (signal flow, threading, errors)
   VERIFICATION.md            automated checks, hardware scenarios and release procedure
 CHANGELOG.md                 one entry per version bump

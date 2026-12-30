@@ -3,6 +3,11 @@
 All notable changes to AudioHQ. One entry per version bump
 (see the repository versioning conventions - patch bump on every edit batch).
 
+## 0.5.39 - 2026-12-30
+
+- Refreshed the GitHub overview with the current mixer and EQ, first-run steps,
+  and guidance for downloads, updates and troubleshooting.
+
 ## 0.5.38 - 2026-12-30
 
 - Added endpoint notifications, fallback health checks and safer device recovery.
