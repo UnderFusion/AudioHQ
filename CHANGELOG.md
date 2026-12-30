@@ -3,6 +3,12 @@
 All notable changes to AudioHQ. One entry per version bump
 (see the repository versioning conventions - patch bump on every edit batch).
 
+## 0.5.44 - 2026-12-30
+
+- The EQ editor icon has a cleaner hover: the pill's right end lightens instead of showing
+  a dark box behind the icon.
+- Centred the EQ, scenes, options, pin and app mute icons, which sat about 1 px off.
+
 ## 0.5.43 - 2026-12-30
 
 - Options, Scenes and the equalizer now share one layout: titled section cards, dividers,

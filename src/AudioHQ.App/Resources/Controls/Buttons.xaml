@@ -113,8 +113,8 @@
     </Style>
 
     <!-- Sliders glyph that lives inside the EQ pill (transparent so the pill shows through).
-         The pill is itself blue while EQ is on, so hover puts a dark chip behind the glyph:
-         a plain blue glyph would vanish into the pill. -->
+         Hover lightens the pill's whole right end, following its rounded corners, which reads
+         on both the grey (EQ off) and the blue (EQ on) pill. -->
     <Style x:Key="PillGearButton" TargetType="Button">
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="Background" Value="Transparent" />
@@ -122,18 +122,16 @@
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
                     <Grid Background="Transparent">
-                        <Border x:Name="Chip" Width="{StaticResource Pill.ChipSize}" Height="{StaticResource Pill.ChipSize}"
-                                CornerRadius="{StaticResource Radius.Md}" Background="{StaticResource Brush.Surface}"
-                                Visibility="Hidden" />
-                        <Viewbox Width="14" Height="14">
-                            <Path x:Name="Glyph" Fill="{StaticResource Brush.TextPrimary}"
-                                  Data="M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z" />
-                        </Viewbox>
+                        <Border x:Name="End" CornerRadius="{StaticResource Radius.PillEnd}"
+                                Background="{StaticResource Brush.PillHover}" Visibility="Hidden" />
+                        <Path Width="{StaticResource Size.GlyphSm}" Height="{StaticResource Size.GlyphSm}" Stretch="Uniform"
+                              x:Name="Glyph" Fill="{StaticResource Brush.TextPrimary}"
+                              Data="M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z" />
                     </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Chip" Property="Visibility" Value="Visible" />
-                            <Setter TargetName="Glyph" Property="Fill" Value="{StaticResource Brush.AccentInfo}" />
+                            <Setter TargetName="End" Property="Visibility" Value="Visible" />
+                            <Setter TargetName="Glyph" Property="Fill" Value="{StaticResource Brush.OnAccent}" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -153,10 +151,9 @@
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
                     <Border Background="Transparent">
-                        <Viewbox Width="15" Height="15">
-                            <Path x:Name="Glyph" Fill="{StaticResource Brush.TextMuted}"
-                                  Data="M16 9V4h1c.55 0 1-.45 1-1s-.45-1-1-1H7c-.55 0-1 .45-1 1s.45 1 1 1h1v5c0 1.66-1.34 3-3 3v2h5.97v7l1 1 1-1v-7H19v-2c-1.66 0-3-1.34-3-3z" />
-                        </Viewbox>
+                        <Path Width="{StaticResource Size.Glyph}" Height="{StaticResource Size.Glyph}" Stretch="Uniform"
+                              x:Name="Glyph" Fill="{StaticResource Brush.TextMuted}"
+                              Data="M16 9V4h1c.55 0 1-.45 1-1s-.45-1-1-1H7c-.55 0-1 .45-1 1s.45 1 1 1h1v5c0 1.66-1.34 3-3 3v2h5.97v7l1 1 1-1v-7H19v-2c-1.66 0-3-1.34-3-3z" />
                     </Border>
                     <ControlTemplate.Triggers>
                         <DataTrigger Binding="{Binding IsPinned}" Value="True">

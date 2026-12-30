@@ -45,8 +45,12 @@
     <sys:Double x:Key="Fader.ThumbWidth">20</sys:Double>
     <sys:Double x:Key="Fader.ThumbHeight">11</sys:Double>
     <sys:Double x:Key="Fader.TickLength">4</sys:Double>
-    <!-- Hover chip behind the EQ pill's sliders glyph. -->
-    <sys:Double x:Key="Pill.ChipSize">20</sys:Double>
+    <!-- Right end of the EQ pill: the button that opens the editor. -->
+    <sys:Double x:Key="Pill.EndWidth">28</sys:Double>
+    <!-- Icon glyphs. Size the Path itself (Stretch="Uniform"), never a Viewbox around it: a
+         Viewbox keeps the empty space left of and above the shape and pushes it off centre. -->
+    <sys:Double x:Key="Size.Glyph">14</sys:Double>
+    <sys:Double x:Key="Size.GlyphSm">12</sys:Double>
     <!-- EQ presets: Save is as wide as Reset + Delete + their gap, so both rows line up. -->
     <sys:Double x:Key="Eq.ActionWidth">72</sys:Double>
     <sys:Double x:Key="Eq.SaveWidth">150</sys:Double>
@@ -100,6 +104,8 @@
     <CornerRadius x:Key="Radius.Md">6</CornerRadius>
     <!-- Pills and larger interactive surfaces. -->
     <CornerRadius x:Key="Radius.Lg">8</CornerRadius>
+    <!-- Right end of a pill: Radius.Lg on the outer corners only. -->
+    <CornerRadius x:Key="Radius.PillEnd">0,8,8,0</CornerRadius>
     <!-- Radio marks: half of Size.CheckMark, a full circle. -->
     <CornerRadius x:Key="Radius.Round">8</CornerRadius>
     <!-- Strip/panel cards. -->

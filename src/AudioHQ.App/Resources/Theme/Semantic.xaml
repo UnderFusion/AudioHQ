@@ -30,6 +30,9 @@
     <!-- Text/glyphs sitting ON a filled accent (green ON pill, red remove button). -->
     <SolidColorBrush x:Key="Brush.OnAccent" po:Freeze="True" Color="{StaticResource Color.White}" />
 
+    <!-- Hover over part of a pill, whatever colour the pill is. -->
+    <SolidColorBrush x:Key="Brush.PillHover" po:Freeze="True" Color="{StaticResource Color.WhiteVeil}" />
+
     <!-- Accents by meaning -->
     <SolidColorBrush x:Key="Brush.AccentPositive" po:Freeze="True" Color="{StaticResource Color.Green}" />
     <SolidColorBrush x:Key="Brush.AccentNegative" po:Freeze="True" Color="{StaticResource Color.Red}" />
