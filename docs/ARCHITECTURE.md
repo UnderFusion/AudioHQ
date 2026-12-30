@@ -375,7 +375,35 @@ advance that count. Actual device loss bypasses this stabilization period.
   - `ChannelRetryBudget` limits watchdog auto-reactivation attempts for a
     persistently failing output. Resume recovery, fresh device appearance and
     explicit user toggles reset the budget; forced restart attempts bypass it.
+- `PlaybackToolsViewModel` (`MixerViewModel.Tools`) owns the optional helpers:
+  - **Level meters.** One 40 ms timer reads every `LevelMeter`, applies
+    `MeterBallistics` (dB scale, instant rise, steady fall) and updates a
+    `LevelMeterViewModel` per strip. It runs only while the main window is visible and
+    the option is on. The master meter shows the captured signal, before the source's
+    Windows volume. Strip meters show what the output plays, after gain and mute.
+  - **Output delay.** Off by default. `ChannelDefinition.DelayMs` is kept while the option
+    is off, but the live delay is then zero. The source device cannot be delayed, so an
+    output can only be lined up with it by a lower latency.
+  - **Test click.** `TestClick` plays on the SOURCE device and reaches the outputs through
+    the mirror, so it carries the real delay of each one. It stops with the Options window.
 - `GainToBrushConverter` - gain label coloring from the displayed (rounded) percent (UI only).
+
+### Scenes
+
+A scene is the mix without the hardware setup: master volume and mute, plus gain, mute,
+EQ and ON intent per strip. It leaves out the source, the latency preset and output
+delays. `SceneDefinition` stores the same `ChannelDefinition` snapshot the settings use.
+
+- `SceneStore` (`MixerViewModel.Scenes`) is the only place that saves, applies, renames
+  or deletes scenes. `ScenesWindow`, the tray submenu and the hotkeys all call it.
+- `SceneApplier` matches strips by endpoint ID, then by a unique device name. Strips the
+  scene does not mention stay as they are. Strips that end up off or muted are handled
+  first, so nothing gets louder before something else gets quieter. An offline strip
+  only stores its intent and reconnects later.
+- Editing a strip clears the active scene mark. Applying a scene does not count as an edit.
+- `GlobalHotkeys` registers combinations on a message-only window, so they work from the
+  tray. A combination owned by another app is shown on its row and the scene stays usable.
+  Registration is suspended while a hotkey box has focus.
 
 ### Per-app mixer (slide-out panel)
 
@@ -463,7 +491,7 @@ it touches per-application Windows volumes, not the capture/fan-out pipeline.
 
 - `TrayController` owns a WinForms `NotifyIcon` (the only reason `UseWindowsForms`
   is on) loaded from `app.ico` embedded in the exe as a resource (so the portable
-  single-file build needs no loose icon). It provides a Show/Exit menu,
+  single-file build needs no loose icon). It provides a Show/Scenes/Exit menu,
   restore-on-double-click, and reads `MixerViewModel.TrayOptions.MinimizeToTray` /
   `TrayOptions.CloseToTray` live so the behaviour follows the Options toggles without a
   restart. `MainWindow.OnClosing` defers to it for close-to-tray. Options and EQ are
@@ -478,6 +506,9 @@ it touches per-application Windows volumes, not the capture/fan-out pipeline.
   `ChannelDragDropController` handles channel-strip drag/drop reorder events.
 - `StartupRegistration` toggles a per-user `HKCU\...\Run` entry for "Run with
   Windows"; the entry is re-synced to the current exe path on each launch.
+- `SingleInstance` keeps one copy per Windows session. A later launch signals the running
+  copy, which restores its window, and exits. The update helper runs before this check, and
+  an updated copy waits up to 15 seconds for the old one to finish.
 - `App.OnStartup` creates the main window explicitly instead of using `StartupUri`,
   allowing the persisted launch-minimized option to keep it hidden from the first
   frame while the tray icon and audio engine still start normally.

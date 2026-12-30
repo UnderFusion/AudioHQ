@@ -19,12 +19,19 @@ public static class MixerSettingsSanitizer
     public const double MinGain = 0.0;
     public const double MaxGain = 1.5;
     public const double DefaultGain = 1.0;
+    public const int MaxDelayMs = OutputChannel.MaxDelayMs;
 
     // WASAPI shared-mode latency: the UI offers 15-100 ms, so anything far outside that is
     // damage rather than a preference and falls back to the default.
     public const int MinLatencyMs = 10;
     public const int MaxLatencyMs = 500;
     public const int DefaultLatencyMs = 30;
+
+    // Scenes: a mix is a snapshot of the whole mixer, so past a few dozen the list is only
+    // noise. Master level is the same 0..1 scalar as Windows endpoint volume.
+    public const int MaxScenes = 32;
+    public const double MinMasterVolume = 0.0;
+    public const double MaxMasterVolume = 1.0;
 
     /// <summary>Normalizes every list, number and nested EQ in place. Null-safe.</summary>
     public static void Normalize(MixerSettings settings)
@@ -43,6 +50,7 @@ public static class MixerSettingsSanitizer
         settings.Channels = NormalizeChannels(settings.Channels);
         settings.AppMixerApps = NormalizeAppMixerApps(settings.AppMixerApps);
         settings.EqPresets = NormalizeEqPresets(settings.EqPresets);
+        settings.Scenes = NormalizeScenes(settings.Scenes);
     }
 
     private static List<ChannelDefinition> NormalizeChannels(List<ChannelDefinition>? channels)
@@ -59,6 +67,7 @@ public static class MixerSettingsSanitizer
             channel.DeviceName ??= "";
             channel.Name ??= "";
             channel.Gain = NormalizeGain(channel.Gain);
+            channel.DelayMs = Math.Clamp(channel.DelayMs, 0, MaxDelayMs);
             if (channel.Eq is not null) NormalizeEq(channel.Eq);
 
             // Two rows pointing at one endpoint would each try to open the same device. Keep
@@ -117,6 +126,53 @@ public static class MixerSettingsSanitizer
         }
 
         return result;
+    }
+
+    /// <summary>
+    /// Repairs the saved scenes: blank names and null entries go, names are unique
+    /// (OrdinalIgnoreCase), each mix's channels go through the same normalization as the live
+    /// channels, master values are finite/clamped and hotkeys are canonical or dropped when
+    /// unparsable or already taken by an earlier scene.
+    /// </summary>
+    private static List<SceneDefinition> NormalizeScenes(List<SceneDefinition>? scenes)
+    {
+        var result = new List<SceneDefinition>();
+        if (scenes is null) return result;
+
+        var seenNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var seenHotkeys = new HashSet<HotkeyGesture>();
+        foreach (var scene in scenes)
+        {
+            if (scene is null) continue;
+
+            scene.Name = (scene.Name ?? "").Trim();
+            if (scene.Name.Length == 0) continue;
+            if (!seenNames.Add(scene.Name)) continue;
+
+            if (scene.MasterVolume is double volume)
+            {
+                scene.MasterVolume = double.IsFinite(volume)
+                    ? Math.Clamp(volume, MinMasterVolume, MaxMasterVolume)
+                    : null;
+            }
+
+            scene.Channels = NormalizeChannels(scene.Channels);
+            scene.Hotkey = NormalizeHotkey(scene.Hotkey, seenHotkeys);
+
+            result.Add(scene);
+            if (result.Count >= MaxScenes) break;
+        }
+
+        return result;
+    }
+
+    /// <summary>Canonical hotkey text, or null when blank, unparsable or already used.</summary>
+    private static string? NormalizeHotkey(string? hotkey, HashSet<HotkeyGesture> seen)
+    {
+        if (string.IsNullOrWhiteSpace(hotkey)) return null;
+        if (!HotkeyGesture.TryParse(hotkey, out var gesture)) return null;
+        if (!seen.Add(gesture)) return null;
+        return gesture.ToString();
     }
 
     /// <summary>Repairs one EQ curve: band count, gain array length/range, Q range and low-pass.</summary>

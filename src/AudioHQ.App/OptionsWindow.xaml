@@ -1,6 +1,7 @@
 <Window x:Class="AudioHQ.App.OptionsWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:AudioHQ.App"
         Title="AudioHQ - Options"
         Background="{StaticResource Brush.Surface}"
         SizeToContent="WidthAndHeight"
@@ -32,6 +33,41 @@
                    Margin="{StaticResource Gap.SectionLabel}" />
         <ComboBox Style="{StaticResource DarkCombo}" Height="28" ItemsSource="{Binding LatencyPresets}"
                   SelectedItem="{Binding SelectedLatency}" />
+
+        <StackPanel DataContext="{Binding Tools}" Width="{StaticResource Options.UpdateWidth}" HorizontalAlignment="Left">
+            <TextBlock Text="meters &amp; delay" Style="{StaticResource DialogSectionLabel}"
+                       Margin="{StaticResource Gap.SectionLabel}" />
+            <CheckBox Content="Show level meters" Style="{StaticResource DialogCheckBox}"
+                      IsChecked="{Binding ShowLevelMeters}" />
+            <CheckBox Content="Delay individual outputs" Style="{StaticResource DialogCheckBox}"
+                      IsChecked="{Binding OutputDelayEnabled}"
+                      ToolTip="Line up speakers that play at slightly different times by delaying the faster ones." />
+            <StackPanel Visibility="{Binding OutputDelayEnabled, Converter={StaticResource BoolToVis}}">
+                <ItemsControl ItemsSource="{Binding Channels}" Margin="{StaticResource Gap.TopXs}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <DockPanel Margin="{StaticResource Gap.BottomXs}">
+                                <TextBlock Text="{Binding Name}" Style="{StaticResource DialogBody}" DockPanel.Dock="Left"
+                                           Width="{StaticResource Options.DelayNameWidth}" TextWrapping="NoWrap"
+                                           TextTrimming="CharacterEllipsis" VerticalAlignment="Center" ToolTip="{Binding Name}" />
+                                <TextBlock Text="{Binding DelayMs, StringFormat={}{0} ms}" Style="{StaticResource DialogBody}"
+                                           DockPanel.Dock="Right" Width="{StaticResource Options.DelayValueWidth}"
+                                           TextAlignment="Right" VerticalAlignment="Center" />
+                                <Slider Style="{StaticResource AppSlider}" Value="{Binding DelayMs}" Minimum="0"
+                                        Maximum="{Binding Source={x:Static local:MixerSettingsSanitizer.MaxDelayMs}, Mode=OneTime}"
+                                        SmallChange="1" LargeChange="10" IsSnapToTickEnabled="True" TickFrequency="1"
+                                        ToolTip="Arrow keys move by 1 ms, Page Up and Page Down by 10 ms"
+                                        AutomationProperties.Name="{Binding Name, StringFormat=Delay for {0}}" />
+                            </DockPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <Button Content="{Binding ClickLabel}" Style="{StaticResource DarkButton}" Command="{Binding ToggleClickCommand}"
+                        Width="{StaticResource Options.ActionWidth}" Height="{StaticResource Options.ActionHeight}"
+                        HorizontalAlignment="Left" Margin="{StaticResource Gap.TopXs}"
+                        ToolTip="Ticks on the source device and every active output. Raise the delay of the output you hear first." />
+            </StackPanel>
+        </StackPanel>
 
         <TextBlock Text="tray &amp; startup" Style="{StaticResource DialogSectionLabel}"
                    Margin="{StaticResource Gap.SectionLabel}" />

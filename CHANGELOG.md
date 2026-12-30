@@ -3,6 +3,13 @@
 All notable changes to AudioHQ. One entry per version bump
 (see the repository versioning conventions - patch bump on every edit batch).
 
+## 0.5.41 - 2026-12-30
+
+- Added scenes: save the whole mix and switch it from the app, the tray or a hotkey.
+- Added level meters on every strip. They pause while the window is hidden.
+- Added an optional delay per output with a test click, off by default in Options.
+- A second launch now brings the running window forward instead of starting another copy.
+
 ## 0.5.40 - 2026-12-30
 
 - Cut mirror latency to about a third: measured 109 -> 35 ms on the 30 ms preset and

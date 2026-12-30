@@ -1,6 +1,7 @@
-﻿<UserControl x:Class="AudioHQ.App.MasterStripControl"
+<UserControl x:Class="AudioHQ.App.MasterStripControl"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:AudioHQ.App">
     <Border Style="{StaticResource MasterCard}">
         <StackPanel>
             <!-- Header zone. -->
@@ -44,6 +45,8 @@
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
+                <local:LevelBar Grid.Column="0" Style="{StaticResource StripMeter}" Level="{Binding Tools.SourceMeter.Level}"
+                                Visibility="{Binding Tools.ShowLevelMeters, Converter={StaticResource BoolToVis}}" />
                 <!-- Master has its own range: 100% is the maximum and sits at the top with
                      the green line, so the thumb overhangs slightly above it at full scale
                      (like the channel thumbs do at their max). The green line and the "100"

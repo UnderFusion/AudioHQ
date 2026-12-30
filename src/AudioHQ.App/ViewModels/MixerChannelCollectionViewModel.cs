@@ -18,6 +18,7 @@ public sealed class MixerChannelCollectionViewModel : ViewModelBase
     private readonly Action _markDirty;
     private readonly EqPresetStore _eqPresets;
     private readonly Action _save;
+    private readonly Func<bool> _delayEnabled;
     private ChannelViewModel? _focusedChannel;
 
     public MixerChannelCollectionViewModel(
@@ -27,7 +28,8 @@ public sealed class MixerChannelCollectionViewModel : ViewModelBase
         Func<int> latencyMs,
         Action markDirty,
         EqPresetStore eqPresets,
-        Action save)
+        Action save,
+        Func<bool> delayEnabled)
     {
         _engine = engine;
         _sources = sources;
@@ -36,6 +38,7 @@ public sealed class MixerChannelCollectionViewModel : ViewModelBase
         _markDirty = markDirty;
         _eqPresets = eqPresets;
         _save = save;
+        _delayEnabled = delayEnabled;
 
         RemoveChannelCommand = new RelayCommand(p => RemoveChannel(p as ChannelViewModel));
         FocusChannelCommand = new RelayCommand(p => ToggleFocusChannel(p as ChannelViewModel));
@@ -112,7 +115,8 @@ public sealed class MixerChannelCollectionViewModel : ViewModelBase
             }
 
             var vm = new ChannelViewModel(_engine, deviceId, present, definition.Name, definition.Gain,
-                _latencyMs, _markDirty, _eqPresets, definition.Eq, deviceName, definition.Muted)
+                _latencyMs, _markDirty, _eqPresets, definition.Eq, deviceName, definition.Muted,
+                definition.DelayMs, _delayEnabled)
             {
                 IsSource = deviceId == sourceId,
                 WantsActive = definition.Active,
@@ -141,7 +145,7 @@ public sealed class MixerChannelCollectionViewModel : ViewModelBase
     {
         if (device is null || Channels.Any(c => c.DeviceId == device.ID)) return;
         var vm = new ChannelViewModel(_engine, device.ID, present: true, device.FriendlyName, 1.0,
-            _latencyMs, _markDirty, _eqPresets, deviceName: device.FriendlyName)
+            _latencyMs, _markDirty, _eqPresets, deviceName: device.FriendlyName, delayEnabled: _delayEnabled)
         {
             IsSource = device.ID == _sourceId(),
         };

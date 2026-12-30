@@ -40,6 +40,8 @@ src/
     AppVersion.cs            exposes Directory.Build.props version to UIs
     LogFile.cs               size-limited log file with one backup
     Log.cs                   file logger -> audiohq.log next to the exe
+    TestClick.cs             test tick on the source device for setting output delays
+    ClickSignal.cs           the generated tick
   AudioHQ.App/               WPF GUI
     App.xaml(.cs)            entry point: creates the window, logs unhandled exceptions
     MainWindow.xaml(.cs)     window shell, title shows version, app-mixer slide-out panel
@@ -63,6 +65,8 @@ src/
         Sliders.xaml         vertical fader, scale label, app-mixer fader
         ScrollBars.xaml      ONE scrollbar template (base + named/global variants)
         Inputs.xaml          text boxes, rename box, combo box
+    LevelBar.cs              thin self-drawn level meter
+    MeterBallistics.cs       pure meter scale, rise and fall
     MasterStripControl.xaml(.cs) source master strip UI and unity-line positioning
     ViewModels/
       ViewModelBase.cs       INotifyPropertyChanged base for every view model
@@ -79,6 +83,8 @@ src/
       MixerMasterViewModel.cs master strip rename and source endpoint volume
       MixerSourceRecoveryViewModel.cs source selection, watchdog, resume recovery
       DeviceMonitor.cs       coalesces endpoint notifications and schedules safety checks
+      PlaybackToolsViewModel.cs level meters, output delay and test click
+      LevelMeterViewModel.cs one strip's meter bar
       UpdateViewModel.cs     check preferences, status, consent and restart
       SourceDeviceSync.cs    reconcile the UI endpoint list and cache live identities
       ChannelDeviceSync.cs   reconcile presence and safe output endpoint replacements
@@ -94,12 +100,24 @@ src/
       EqBandViewModel.cs     one EQ band (centre frequency + gain in dB)
     EqWindow.xaml(.cs)       per-channel graphic-EQ editor dialog
     OptionsWindow.xaml(.cs)  audio, startup, tray, About and updates
+    ScenesWindow.xaml(.cs)   save, switch, rename and assign hotkeys to scenes
+    Scenes/
+      SceneDefinition.cs     persisted mix snapshot
+      SceneStore.cs          the only place that saves, applies and deletes scenes
+      SceneApplier.cs        strip matching and safe apply order
+      ScenesViewModel.cs     Scenes window list
+      SceneRowViewModel.cs   one saved scene
+      HotkeyGesture.cs       parse, format and validate a key combination
+      IHotkeyRegistrar.cs    seam between scenes and Windows hotkeys
+      GlobalHotkeys.cs       system-wide hotkeys on a message-only window
+      TraySceneItem.cs       scene entry for the tray submenu
     Updates/
       PortableRelease.cs     stable GitHub tag, ZIP identity, size and digest rules
       ReleaseClient.cs       time-bounded metadata and portable asset requests
       UpdateArchive.cs       streaming verification and single executable extraction
       PortableInstaller.cs   process handoff, replacement, startup check and rollback
     AppMixerWindow.cs        titled host used while the app mixer is detached
+    SingleInstance.cs        one copy per session, later launches show the first
     TrayController.cs        tray icon, minimise-to-tray and close-to-tray behavior
     StartupRegistration.cs   "Run with Windows" HKCU Run entry (per-user, best-effort)
     EqPresetStore.cs         app-wide named EQ presets (saved in settings.json)
@@ -141,6 +159,12 @@ tests/
     SignalPathTests.cs       mono, stereo and multichannel EQ equivalence
     SourceRecoveryPolicyTests.cs timed retries and stable default selection
     ChannelDeviceSyncTests.cs presence and endpoint reassignment
+    PlaybackToolsTests.cs    meter scale, engine periods and delay settings
+    HotkeyGestureTests.cs    key combination parsing and rules
+    SceneStoreTests.cs       scene list, hotkeys and active mark
+    SceneApplyTests.cs       matching, order and offline strips
+    SceneSanitizerTests.cs   damaged scene settings
+    SingleInstanceTests.cs   ownership and wake-up signal
     SettingsSandbox.cs       isolated paths for persistence tests
     SettingsSanitizerTests.cs invalid settings, nulls and duplicate records
     MixerSettingsResilienceTests.cs backup recovery and preferences

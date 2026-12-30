@@ -22,6 +22,9 @@ public sealed class TrayController : IDisposable
     private readonly Func<bool> _minimizeToTray;
     private readonly Func<bool> _closeToTray;
     private readonly Action? _onMiddleClick;
+    private readonly Func<IReadOnlyList<TraySceneItem>>? _scenes;
+    private readonly Action<string>? _onSceneChosen;
+    private readonly WinForms.ToolStripMenuItem? _scenesMenu;
     private readonly WinForms.NotifyIcon _icon;
     private readonly Icon _baseIcon;
     private Icon? _overlayIcon;
@@ -30,12 +33,16 @@ public sealed class TrayController : IDisposable
     private Window? _activeWindowBeforeHide;
 
     public TrayController(Window window, Func<bool> minimizeToTray, Func<bool> closeToTray,
-        Action? onMiddleClick = null)
+        Action? onMiddleClick = null,
+        Func<IReadOnlyList<TraySceneItem>>? scenes = null,
+        Action<string>? onSceneChosen = null)
     {
         _window = window;
         _minimizeToTray = minimizeToTray;
         _closeToTray = closeToTray;
         _onMiddleClick = onMiddleClick;
+        _scenes = scenes;
+        _onSceneChosen = onSceneChosen;
 
         _baseIcon = LoadIcon();
         _icon = new WinForms.NotifyIcon
@@ -53,11 +60,48 @@ public sealed class TrayController : IDisposable
 
         var menu = new WinForms.ContextMenuStrip();
         menu.Items.Add("Show AudioHQ", null, (_, _) => Restore());
+        if (scenes is not null)
+        {
+            _scenesMenu = new WinForms.ToolStripMenuItem("Scenes");
+            // Rebuild with the parent menu: an item without children never opens a submenu,
+            // so its own DropDownOpening would never fire.
+            menu.Opening += (_, _) => RebuildSceneMenu();
+            menu.Items.Add(_scenesMenu);
+        }
         menu.Items.Add(new WinForms.ToolStripSeparator());
         menu.Items.Add("Exit", null, (_, _) => Exit());
         _icon.ContextMenuStrip = menu;
 
         _window.StateChanged += OnStateChanged;
+    }
+
+    /// <summary>
+    /// Rebuild the Scenes submenu whenever the tray menu opens: one item per saved scene, checked when it
+    /// is the mix currently on the strips, with its global hotkey shown as the shortcut.
+    /// </summary>
+    private void RebuildSceneMenu()
+    {
+        if (_scenesMenu is null || _scenes is null) return;
+        _scenesMenu.DropDownItems.Clear();
+
+        var items = _scenes();
+        if (items.Count == 0)
+        {
+            _scenesMenu.DropDownItems.Add(new WinForms.ToolStripMenuItem("No scenes saved") { Enabled = false });
+            return;
+        }
+
+        foreach (var scene in items)
+        {
+            var name = scene.Name;
+            var item = new WinForms.ToolStripMenuItem(name)
+            {
+                Checked = scene.IsActive,
+                ShortcutKeyDisplayString = scene.Hotkey ?? "",
+            };
+            item.Click += (_, _) => _onSceneChosen?.Invoke(name);
+            _scenesMenu.DropDownItems.Add(item);
+        }
     }
 
     /// <summary>
@@ -182,7 +226,8 @@ public sealed class TrayController : IDisposable
         }
     }
 
-    private void Restore()
+    /// <summary>Shows the main window and any owned windows hidden with it (tray icon or second launch).</summary>
+    public void Restore()
     {
         _window.Show();
         _window.WindowState = WindowState.Normal;

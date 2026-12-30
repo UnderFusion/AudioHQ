@@ -30,6 +30,9 @@
 | Keep two rooms at different levels | Set each output from 0 to 150%. Double-click its name to rename it, or drag the grip to reorder it. |
 | Tune a pair of headphones | Click the sliders beside **EQ**. Choose 3 or 6 bands, adjust the width of each band with **Q**, then save a preset. Click **EQ** to hear the difference. |
 | Send only bass to a shaker | Enable **Bass-only (low-pass)** in that output's EQ and choose a cutoff and slope. |
+| Switch the whole mix at once | Open **Scenes** (the layers icon), name the current mix and save it. Apply it there, from the tray menu, or with a hotkey you choose. |
+| See which outputs have signal | Watch the meter beside each fader. Turn meters off in **Options** if you prefer. |
+| Line up speakers that echo | Enable **Delay individual outputs** in **Options**, play the test click and raise the delay of the output you hear first. |
 | Turn down one app | Open the left chevron for the Windows default device's app mixer. Pin, reorder or mute apps, or detach the panel. |
 | Switch a second output from the tray | Select the dot on its strip, then middle-click the tray icon. Startup and tray preferences are in **Options**. |
 

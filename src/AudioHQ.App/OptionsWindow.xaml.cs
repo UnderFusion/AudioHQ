@@ -10,6 +10,8 @@ public partial class OptionsWindow : Window
         InitializeComponent();
         MaxHeight = SystemParameters.WorkArea.Height - ThemeResources.Size("Options.TitleBarAllowance");
         Loaded += (_, _) => WindowPlacement.BesideOwner(this);
+        // The click has its only off switch here, so it must not outlive the window.
+        IsVisibleChanged += (_, _) => { if (!IsVisible) (DataContext as ViewModels.MixerViewModel)?.Tools.StopClick(); };
     }
 
     private void Close_Click(object sender, RoutedEventArgs e) => Close();

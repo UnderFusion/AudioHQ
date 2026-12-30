@@ -33,6 +33,7 @@ public sealed class MixerViewModel : ViewModelBase, IDisposable
     private readonly MixerChannelCollectionViewModel _channelCollection;
     private readonly MixerMasterViewModel _master;
     private readonly MixerSourceRecoveryViewModel _sourceRecovery;
+    private readonly GlobalHotkeys _hotkeys = new();
     private LatencyPreset _selectedLatency;
     private bool _loaded;
     private bool _dirty;
@@ -46,6 +47,10 @@ public sealed class MixerViewModel : ViewModelBase, IDisposable
     public MixerTrayOptionsViewModel TrayOptions => _trayOptions;
     public MixerMasterViewModel Master => _master;
     public UpdateViewModel Updates { get; }
+    public PlaybackToolsViewModel Tools { get; }
+
+    /// <summary>Saved mixes (Scenes window, tray submenu, hotkeys).</summary>
+    public SceneStore Scenes { get; }
 
     public ICommand RemoveChannelCommand { get; }
 
@@ -84,7 +89,9 @@ public sealed class MixerViewModel : ViewModelBase, IDisposable
             () => _selectedLatency.Ms,
             MarkDirty,
             _eqPresets,
-            Save);
+            Save,
+            () => _settings.OutputDelayEnabled);
+        Tools = new PlaybackToolsViewModel(_settings, _engine, Channels, Save, SetStatus);
         _sourceRecovery = new MixerSourceRecoveryViewModel(
             _engine,
             Sources,
@@ -94,6 +101,11 @@ public sealed class MixerViewModel : ViewModelBase, IDisposable
             Save,
             NotifySourceChanged);
         _master = new MixerMasterViewModel(_settings, () => _sourceRecovery.SelectedSource, () => SourceName, Save);
+        Scenes = new SceneStore(_settings.Scenes, _hotkeys,
+            name => SceneApplier.Capture(name, _master.Volume, _master.Muted, Channels),
+            scene => SceneApplier.Apply(scene, Channels, v => _master.Volume = v, m => _master.Muted = m),
+            SetStatus, Save);
+        _hotkeys.Pressed += gesture => Scenes.TriggerHotkey(gesture);
         _channelCollection.PropertyChanged += ChannelCollection_PropertyChanged;
         RemoveChannelCommand = _channelCollection.RemoveChannelCommand;
         DismissStatusCommand = new RelayCommand(_ => ClearStatus());
@@ -234,6 +246,9 @@ public sealed class MixerViewModel : ViewModelBase, IDisposable
     /// </summary>
     private void MarkDirty()
     {
+        // Any edit means the mixer no longer matches the scene that was applied (the store
+        // ignores this while it is the one driving the strips).
+        Scenes.NotifyUserEdited();
         _dirty = true;
         if (!_loaded) return;
         // Restart the countdown: the timer fires once, AutosaveDelay after the LAST edit,
@@ -274,9 +289,11 @@ public sealed class MixerViewModel : ViewModelBase, IDisposable
         if (_disposed) return;
         _disposed = true;
         Updates.Dispose();
+        Tools.Dispose();
         SystemEvents.PowerModeChanged -= OnPowerModeChanged;
         _autosaveTimer?.Stop();
         _monitor.Dispose();
+        _hotkeys.Dispose();
         _channelCollection.PropertyChanged -= ChannelCollection_PropertyChanged;
         _engine.SourceLost -= OnEngineSourceLost;
         if (_dirty) Save();

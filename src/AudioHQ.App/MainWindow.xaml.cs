@@ -21,6 +21,9 @@ public partial class MainWindow : Window
 
     public bool LaunchMinimized => _viewModel?.TrayOptions.LaunchMinimized == true;
 
+    /// <summary>Brings the window back from the tray when a second launch asks us to show.</summary>
+    public void RestoreFromTray() => _traySync?.Restore();
+
     public MainWindow()
     {
         InitializeComponent();
@@ -41,6 +44,10 @@ public partial class MainWindow : Window
             AppPanel.IsVisibleChanged += (_, _) => SyncPanelVisibility();
             StateChanged += (_, _) => SyncPanelVisibility();
             SyncPanelVisibility();
+            void SyncToolsVisibility() =>
+                _viewModel.Tools.SetHostVisible(IsVisible && WindowState != WindowState.Minimized);
+            IsVisibleChanged += (_, _) => SyncToolsVisibility();
+            StateChanged += (_, _) => SyncToolsVisibility();
             _appPanelAnimator = new AppPanelAnimator(this, AppPanel);
             _appRowDrag = new AppRowDragController(AppPanel, () => _appMixer);
             _appMixerDock = new AppMixerDockController(this, () => _appMixer, () => _viewModel);
@@ -62,6 +69,11 @@ public partial class MainWindow : Window
             _viewModel?.Dispose();
             throw;
         }
+    }
+
+    private void Scenes_Click(object sender, RoutedEventArgs e)
+    {
+        if (_viewModel is not null) ScenesWindow.ShowFor(this, _viewModel.Scenes);
     }
 
     private void Options_Click(object sender, RoutedEventArgs e)

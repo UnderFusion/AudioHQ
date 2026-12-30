@@ -25,10 +25,22 @@
     <sys:Double x:Key="Stroke.KnobRim">1.5</sys:Double>
     <sys:Double x:Key="Stroke.KnobPointer">2.5</sys:Double>
     <sys:Double x:Key="Stroke.EqCurve">2</sys:Double>
+    <!-- Strip level meter: as tall as the fader's track, starting where the track does. -->
+    <sys:Double x:Key="Meter.Width">4</sys:Double>
+    <sys:Double x:Key="Meter.Height">158</sys:Double>
+    <Thickness x:Key="Meter.Margin">0,16,0,0</Thickness>
+    <sys:Double x:Key="Options.DelayNameWidth">104</sys:Double>
+    <sys:Double x:Key="Options.DelayValueWidth">46</sys:Double>
     <sys:Double x:Key="Options.ActionHeight">28</sys:Double>
     <sys:Double x:Key="Options.ActionWidth">146</sys:Double>
     <sys:Double x:Key="Options.UpdateWidth">300</sys:Double>
     <sys:Double x:Key="Options.TitleBarAllowance">48</sys:Double>
+    <!-- Scenes window: one row per saved scene, so the action buttons and the hotkey capture
+         box need a fixed width for the columns to line up across rows. -->
+    <sys:Double x:Key="Scenes.WindowWidth">440</sys:Double>
+    <sys:Double x:Key="Scenes.ActionWidth">64</sys:Double>
+    <sys:Double x:Key="Scenes.HotkeyWidth">140</sys:Double>
+    <sys:Double x:Key="Scenes.SaveWidth">120</sys:Double>
 
     <!-- Uniform insets (all four sides), for Margin/Padding. -->
     <Thickness x:Key="Inset.S">6</Thickness>
