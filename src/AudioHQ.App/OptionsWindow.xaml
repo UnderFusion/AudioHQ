@@ -9,7 +9,8 @@
         ShowInTaskbar="False">
     <!-- Every gap here is a spacing token: the three section labels used to sit on three
          different margins (0,0,0,4 / 0,14,0,4 / 0,18,0,6) for the same role. -->
-    <StackPanel Margin="{StaticResource Inset.L}" MinWidth="300">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+    <StackPanel Margin="{StaticResource Inset.L}" MinWidth="{StaticResource Options.UpdateWidth}">
         <TextBlock Text="Options" Style="{StaticResource DialogTitle}"
                    Margin="{StaticResource Gap.BottomM}" />
 
@@ -23,6 +24,9 @@
                 </DataTemplate>
             </ComboBox.ItemTemplate>
         </ComboBox>
+        <CheckBox Content="Follow the Windows default output" Style="{StaticResource DialogCheckBox}"
+                  IsEnabled="{Binding CanChangeSourceMode}" IsChecked="{Binding FollowWindowsDefault}"
+                  ToolTip="Choosing a source above pins it until you enable this again." />
 
         <TextBlock Text="latency" Style="{StaticResource DialogSectionLabel}"
                    Margin="{StaticResource Gap.SectionLabel}" />
@@ -40,8 +44,26 @@
         <CheckBox Content="Run with Windows" Style="{StaticResource DialogCheckBox}"
                   IsChecked="{Binding TrayOptions.RunWithWindows}" />
 
+        <StackPanel DataContext="{Binding Updates}" Width="{StaticResource Options.UpdateWidth}" HorizontalAlignment="Left">
+            <TextBlock Text="about &amp; updates" Style="{StaticResource DialogSectionLabel}"
+                       Margin="{StaticResource Gap.SectionLabel}" />
+            <TextBlock Text="{Binding About}" Style="{StaticResource DialogBody}" />
+            <CheckBox Content="Check for updates at startup" Style="{StaticResource DialogCheckBox}"
+                      IsChecked="{Binding CheckOnStartup}" />
+            <TextBlock Text="{Binding Status}" Style="{StaticResource DialogSectionLabel}" TextWrapping="Wrap"
+                       Margin="{StaticResource Gap.BottomS}" AutomationProperties.LiveSetting="Polite" />
+            <StackPanel Orientation="Horizontal">
+                <Button Content="Check for updates" Style="{StaticResource DarkButton}" Command="{Binding CheckCommand}"
+                        Width="{StaticResource Options.ActionWidth}" Height="{StaticResource Options.ActionHeight}" />
+                <Button Content="Install and restart" Style="{StaticResource DarkButtonAccent}" Command="{Binding InstallCommand}"
+                        Width="{StaticResource Options.ActionWidth}" Height="{StaticResource Options.ActionHeight}"
+                        Margin="{StaticResource Gap.LeftS}" ToolTip="Requires a verified newer portable release" />
+            </StackPanel>
+        </StackPanel>
+
         <Button Content="Close" Style="{StaticResource DarkButtonAccent}" Click="Close_Click"
                 Width="80" Height="28" HorizontalAlignment="Right"
                 Margin="{StaticResource Gap.TopM}" />
     </StackPanel>
+    </ScrollViewer>
 </Window>

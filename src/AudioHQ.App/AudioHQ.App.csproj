@@ -7,13 +7,14 @@
   <ItemGroup>
     <!-- FluidMoveBehavior: smooth slide animation when the per-app mixer rows reorder
          (pin to top / drag to reorder). Microsoft-published Blend behaviors. -->
-    <PackageReference Include="Microsoft.Xaml.Behaviors.Wpf" Version="1.1.122" />
+    <PackageReference Include="Microsoft.Xaml.Behaviors.Wpf" Version="1.1.161" />
   </ItemGroup>
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <!-- Product exe is AudioHQ.exe (not AudioHQ.App.exe); process name is "AudioHQ". -->
     <AssemblyName>AudioHQ</AssemblyName>
+    <DefineConstants Condition="'$(PortableBuild)' == 'true' and '$(PublishSingleFile)' == 'true' and '$(RuntimeIdentifier)' == 'win-x64' and '$(SelfContained)' == 'true' and '$(Configuration)' == 'Release'">$(DefineConstants);PORTABLE_BUILD</DefineConstants>
     <TargetFramework>net10.0-windows</TargetFramework>
     <Nullable>enable</Nullable>
     <NoWarn>$(NoWarn);CA1001</NoWarn>
@@ -27,6 +28,7 @@
     <!-- Embedded in the exe so the tray loads it from a resource stream - no file
          needs to sit next to the exe (keeps the portable build a single file). -->
     <EmbeddedResource Include="app.ico" />
+    <InternalsVisibleTo Include="AudioHQ.Tests" />
   </ItemGroup>
 
 </Project>

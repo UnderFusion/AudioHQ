@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Text.Json;
 using AudioHQ.Core;
 
 namespace AudioHQ.App;
@@ -33,8 +32,9 @@ public sealed class AppMixerDefinition
 /// <summary>
 /// User-curated mixer state persisted to settings.json in %APPDATA%\AudioHQ (see
 /// <see cref="SettingsLocation"/>): the chosen source, latency, and the ordered list of named
-/// channels. Survives restarts, rebuilds and framework retargets; a missing/corrupt file falls
-/// back to defaults (first run).
+/// channels. Survives restarts, rebuilds and framework retargets; a missing file falls back to
+/// defaults (first run), and a damaged one is recovered from the backup copy (see
+/// <see cref="SettingsFile"/>).
 /// </summary>
 public sealed class MixerSettings
 {
@@ -66,26 +66,22 @@ public sealed class MixerSettings
     public bool LaunchMinimized { get; set; }
     public bool RunWithWindows { get; set; }
 
-    private static string FilePath => SettingsLocation.FilePath;
+    // Opt-in: check for a newer release when the app starts. Off unless the user enables it.
+    public bool CheckForUpdatesOnStartup { get; set; }
 
-    private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
+    private static string FilePath => SettingsLocation.FilePath;
 
     public static MixerSettings Load()
     {
         try
         {
-            var path = ResolveLoadPath();
-            if (path is null)
-            {
-                Log.Write("MixerSettings: no settings.json, using defaults (first run)");
-                return new MixerSettings();
-            }
-
-            var json = File.ReadAllText(path);
-            var settings = JsonSerializer.Deserialize<MixerSettings>(json);
+            // ResolveLoadPath migrates a legacy file across first; with no legacy file it
+            // returns null and the live path is still tried so a leftover .bak is recovered.
+            var path = ResolveLoadPath() ?? SettingsLocation.FilePath;
+            var settings = SettingsFile.Load(path);
             if (settings is null)
             {
-                Log.Write("MixerSettings: settings.json deserialized to null, using defaults");
+                Log.Write("MixerSettings: no usable settings.json, using defaults (first run or unrecoverable)");
                 return new MixerSettings();
             }
 
@@ -107,7 +103,7 @@ public sealed class MixerSettings
     private static string? ResolveLoadPath()
     {
         var path = FilePath;
-        if (File.Exists(path)) return path;
+        if (File.Exists(path) || File.Exists(SettingsLocation.BackupFilePath)) return path;
 
         var legacy = SettingsLocation.LegacyFilePath;
         if (!File.Exists(legacy)) return null;
@@ -129,49 +125,12 @@ public sealed class MixerSettings
 
     /// <summary>
     /// Writes settings.json atomically: serialize to a temp file next to it, flush to disk, then
-    /// swap it in. Autosave means this runs while the user is still working, so a forced kill or
-    /// power loss mid-write must never leave a truncated settings.json behind - the old file
-    /// survives intact until the replace succeeds. Safe to call repeatedly; never throws.
+    /// swap it in, keeping the previous file as settings.json.bak. Autosave means this runs
+    /// while the user is still working, so a forced kill or power loss mid-write must never
+    /// leave a truncated settings.json behind - the old file survives intact until the replace
+    /// succeeds. Safe to call repeatedly; never throws.
     /// </summary>
-    public void Save()
-    {
-        var path = FilePath;
-        var temp = path + ".tmp";
-        try
-        {
-            // %APPDATA%\AudioHQ does not exist on a first run, and the temp file lands inside it.
-            Directory.CreateDirectory(SettingsLocation.Directory);
+    public void Save() => SettingsFile.Save(this, FilePath);
 
-            var json = JsonSerializer.Serialize(this, JsonOptions);
-
-            using (var stream = new FileStream(temp, FileMode.Create, FileAccess.Write, FileShare.None))
-            using (var writer = new StreamWriter(stream))
-            {
-                writer.Write(json);
-                writer.Flush();
-                // Force the bytes to disk before the swap, or a crash right after Replace can
-                // leave an entry pointing at unwritten data.
-                stream.Flush(flushToDisk: true);
-            }
-
-            if (File.Exists(path))
-                File.Replace(temp, path, destinationBackupFileName: null, ignoreMetadataErrors: true);
-            else
-                File.Move(temp, path);
-
-            Log.Write($"MixerSettings: saved {Channels.Count} channels");
-        }
-        catch (Exception ex)
-        {
-            Log.Write($"MixerSettings.Save FAILED: {ex}");
-            try
-            {
-                if (File.Exists(temp)) File.Delete(temp);
-            }
-            catch (Exception cleanupEx)
-            {
-                Log.Write($"MixerSettings: temp cleanup failed: {cleanupEx.Message}");
-            }
-        }
-    }
+    internal bool TrySave() => SettingsFile.Save(this, FilePath);
 }

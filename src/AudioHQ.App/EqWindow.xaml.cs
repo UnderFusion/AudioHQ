@@ -22,7 +22,7 @@ public partial class EqWindow : Window
     private bool _isPresetDirty;
     private bool _syncingPresetSelection;
     private bool _loadingPreset;
-    private const double MinDb = -36.0, MaxDb = 12.0;
+    public const double MinDb = -AudioHQ.Core.EqBands.MaxCutDb, MaxDb = AudioHQ.Core.EqBands.MaxBoostDb;
 
     public EqWindow()
     {
@@ -198,7 +198,7 @@ public partial class EqWindow : Window
         CurveCanvas.Children.Add(new Line
         {
             X1 = 0, X2 = w, Y1 = baselineY, Y2 = baselineY,
-            Stroke = ThemeResources.Brush("Brush.AccentPositive"), StrokeThickness = 2,
+            Stroke = ThemeResources.Brush("Brush.AccentPositive"), StrokeThickness = ThemeResources.Size("Stroke.EqCurve"),
         });
 
         // Average fader spacing sets the bell width scale; Q narrows or widens it per band.
@@ -224,7 +224,7 @@ public partial class EqWindow : Window
         {
             Points = curve,
             Stroke = ThemeResources.Brush("Brush.AccentInfo"),
-            StrokeThickness = 2,
+            StrokeThickness = ThemeResources.Size("Stroke.EqCurve"),
             StrokeLineJoin = PenLineJoin.Round,
         });
     }

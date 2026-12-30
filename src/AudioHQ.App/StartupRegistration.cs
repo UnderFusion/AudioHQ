@@ -1,5 +1,4 @@
 using System;
-using System.Diagnostics;
 using Microsoft.Win32;
 using AudioHQ.Core;
 
@@ -14,14 +13,7 @@ public static class StartupRegistration
     private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
     private const string ValueName = "AudioHQ";
 
-    private static string? ExePath
-    {
-        get
-        {
-            var path = Process.GetCurrentProcess().MainModule?.FileName;
-            return string.IsNullOrEmpty(path) ? null : path;
-        }
-    }
+    private static string? ExePath => Environment.ProcessPath;
 
     /// <summary>True if the Run entry exists and points at the current exe.</summary>
     public static bool IsEnabled()
@@ -30,7 +22,7 @@ public static class StartupRegistration
         {
             using var key = Registry.CurrentUser.OpenSubKey(RunKey, writable: false);
             var value = key?.GetValue(ValueName) as string;
-            return !string.IsNullOrEmpty(value);
+            return ExePath is { } exe && string.Equals(value?.Trim().Trim('"'), exe, StringComparison.OrdinalIgnoreCase);
         }
         catch (Exception ex)
         {

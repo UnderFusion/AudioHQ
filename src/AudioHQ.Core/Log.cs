@@ -9,6 +9,8 @@ public static class Log
 
     public static string FilePath { get; } = Path.Combine(AppContext.BaseDirectory, "audiohq.log");
 
+    internal static CallbackLog Callbacks { get; } = new(Write);
+
     public static void Write(string message)
     {
         lock (Gate)

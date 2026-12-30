@@ -49,7 +49,7 @@
                                            Height="18" />
                                 <Slider Orientation="Vertical" Height="150" Width="30"
                                         HorizontalAlignment="Center"
-                                        Minimum="-36" Maximum="12" Value="{Binding GainDb}"
+                                        Minimum="{x:Static local:EqWindow.MinDb}" Maximum="{x:Static local:EqWindow.MaxDb}" Value="{Binding GainDb}"
                                         TickPlacement="Both" Ticks="12,0,-12,-24,-36"
                                         IsSnapToTickEnabled="False" IsMoveToPointEnabled="True"
                                         ToolTip="Double-click to reset to 0 dB"

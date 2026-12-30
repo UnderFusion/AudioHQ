@@ -45,11 +45,9 @@ public sealed class ChannelActivationService : IChannelActivationService
             if (device is null)
                 return new ChannelActivationResult(null, DeviceMissing: true, "");
 
-            channel = _engine.AddOutput(device, _latencyMs());
-            channel.Gain = (float)gain;
-            channel.Muted = muted;
-            channel.Equalizer.Configure(eq);
+            channel = _engine.AddOutput(device, _latencyMs(), (float)gain, muted, eq);
             channel.PlaybackStopped += playbackStopped;
+            if (channel.HasStopped) throw new System.IO.IOException("Playback stopped during activation.");
             return new ChannelActivationResult(channel, DeviceMissing: false, "");
         }
         catch (Exception ex)
@@ -80,6 +78,6 @@ public sealed class ChannelActivationService : IChannelActivationService
     private void CleanUpFailedActivation(OutputChannel? channel, NAudio.CoreAudioApi.MMDevice? device)
     {
         if (channel is not null) _engine.RemoveOutput(channel);
-        else device?.Dispose();
+        else AudioDevices.DisposeDevice(device);
     }
 }

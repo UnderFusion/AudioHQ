@@ -24,7 +24,7 @@ public sealed class EqualizerProvider : ISampleProvider
     private BiQuadFilter[]? _lowPass;   // null when the high-cut is off
     private int _bands;
     private int _lpStages;
-    private bool _enabled;
+    private volatile bool _enabled;
 
     public EqualizerProvider(ISampleProvider source)
     {
@@ -64,7 +64,9 @@ public sealed class EqualizerProvider : ISampleProvider
         var qs = eq.QValues;
 
         int lpStages = eq.LowPassEnabled ? Math.Clamp(eq.LowPassSlope, 1, EqBands.LowPassMaxStages) : 0;
-        double cutoff = Math.Clamp(eq.LowPassHz, EqBands.LowPassMinHz, EqBands.LowPassMaxHz);
+        double cutoff = double.IsFinite(eq.LowPassHz)
+            ? Math.Clamp(eq.LowPassHz, EqBands.LowPassMinHz, EqBands.LowPassMaxHz)
+            : EqBands.LowPassDefaultHz;
         cutoff = Math.Min(cutoff, _sampleRate / 2f - 1f); // keep below Nyquist on low rates
 
         bool rebuilt;
@@ -75,7 +77,8 @@ public sealed class EqualizerProvider : ISampleProvider
 
             for (int b = 0; b < bands; b++)
             {
-                float gainDb = (float)(b < eq.GainsDb.Length ? eq.GainsDb[b] : 0.0);
+                double gain = eq.GainsDb is { } gains && b < gains.Length ? gains[b] : 0;
+                float gainDb = double.IsFinite(gain) ? (float)Math.Clamp(gain, -EqBands.MaxCutDb, EqBands.MaxBoostDb) : 0;
                 // Per-band Q if the user set one, else the band-count default. Clamp to the knob range.
                 float q = qs is not null && b < qs.Length && qs[b] > 0
                     ? (float)Math.Clamp(qs[b], EqBands.QMin, EqBands.QMax)
@@ -126,6 +129,7 @@ public sealed class EqualizerProvider : ISampleProvider
     public int Read(float[] buffer, int offset, int count)
     {
         int read = _source.Read(buffer, offset, count);
+        if (!_enabled) return read;
         lock (_lock)
         {
             if (!_enabled || _filters is null) return read;
@@ -133,17 +137,20 @@ public sealed class EqualizerProvider : ISampleProvider
             var lowPass = _lowPass;
             int bands = _bands;
             int lpStages = lowPass is null ? 0 : _lpStages;
-            for (int n = 0; n < read; n++)
+            // Samples are interleaved. Advance filter offsets once per sample without
+            // integer division, preserving processing order and per-channel state.
+            int fBase = 0, lpBase = 0;
+            foreach (ref float sample in buffer.AsSpan(offset, read))
             {
-                int c = n % _channels;
-                float s = buffer[offset + n];
-                int fBase = c * bands;
+                float s = sample;
                 for (int b = 0; b < bands; b++)
                     s = filters[fBase + b].Transform(s);
-                int lpBase = c * lpStages;
                 for (int st = 0; st < lpStages; st++)
                     s = lowPass![lpBase + st].Transform(s);
-                buffer[offset + n] = s;
+                sample = s;
+                fBase += bands;
+                lpBase += lpStages;
+                if (fBase == filters.Length) fBase = lpBase = 0;
             }
         }
         return read;

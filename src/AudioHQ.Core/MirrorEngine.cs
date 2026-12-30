@@ -9,28 +9,18 @@ namespace AudioHQ.Core;
 /// </summary>
 public sealed class MirrorEngine : IDisposable
 {
-    private WasapiLoopbackCapture? _capture;
-    private readonly List<OutputChannel> _outputs = new();
-    private readonly object _lock = new();
+    // Serialize the entire operation, including opening and closing WASAPI clients.
+    // Neither callback takes this lock. Dispose can wait for the capture thread.
+    private readonly Lock _lifecycle = new();
+    private volatile CaptureSession? _session;
 
-    // Immutable snapshot of _outputs read by the capture callback. Republished under _lock
-    // on every add/remove so the audio thread never takes a lock (a UI-thread add/remove or
-    // a slow log write can then never stall the capture callback).
-    private volatile OutputChannel[] _outputsSnapshot = Array.Empty<OutputChannel>();
+    /// <summary>The engine owns this fresh instance from successful Start until Stop.</summary>
+    public MMDevice? Source => _session?.Source.Device;
 
-    /// <summary>The engine OWNS this instance (disposed on Stop); callers pass a fresh MMDevice.</summary>
-    public MMDevice? Source { get; private set; }
+    /// <summary>Cached at Start so health checks never query a possibly-dead COM object.</summary>
+    public string? SourceId => _session?.SourceId;
 
-    /// <summary>Endpoint id of <see cref="Source"/>, cached at Start so health checks never
-    /// have to read a property off a possibly-dead COM object.</summary>
-    public string? SourceId { get; private set; }
-
-    /// <summary>True while a capture is live (as far as the driver has told us).
-    /// Volatile: written from the capture thread (<see cref="OnRecordingStopped"/>) and read
-    /// by the UI watchdog, which must never miss a source-loss transition.</summary>
-    public bool IsCapturing => _isCapturing;
-
-    private volatile bool _isCapturing;
+    public bool IsCapturing => _session?.IsCapturing == true;
 
     /// <summary>
     /// Raised when capture stops on its own - the source device was removed, disabled or
@@ -39,134 +29,212 @@ public sealed class MirrorEngine : IDisposable
     /// </summary>
     public event Action<Exception?>? SourceLost;
 
-    public void Start(MMDevice source)
-    {
-        Stop();
-        Source = source;
-        SourceId = source.ID;
-        Log.Write($"Engine.Start: source='{source.FriendlyName}'");
-        _capture = new WasapiLoopbackCapture(source);
-        _capture.DataAvailable += OnDataAvailable;
-        _capture.RecordingStopped += OnRecordingStopped;
-        _capture.StartRecording();
-        _isCapturing = true;
-        Log.Write($"Engine.Start: capturing OK, format={_capture.WaveFormat}");
-    }
+    /// <summary>On failure the caller still owns <paramref name="source"/>.</summary>
+    public void Start(MMDevice source) => Start(new AudioEndpoint(source));
 
-    private void OnRecordingStopped(object? sender, StoppedEventArgs e)
+    /// <summary>Start one route from fresh devices, closing both clients if either step fails.</summary>
+    public void StartMirror(string sourceId, string targetId, int latencyMs = 100)
     {
-        // Stop() unsubscribes this handler before stopping, so reaching here always means an
-        // unsolicited stop: the source endpoint went away (unplugged/disabled/invalidated).
-        _isCapturing = false;
-        Log.Write($"Engine: capture stopped unexpectedly (source lost). error={e.Exception?.Message ?? "(none)"}");
-        SourceLost?.Invoke(e.Exception);
-    }
-
-    private void OnDataAvailable(object? sender, WaveInEventArgs e)
-    {
-        // Lock-free: reads the published snapshot. A channel removed concurrently may still
-        // receive one last Write; OutputChannel guards that with its disposed flag.
-        foreach (var output in _outputsSnapshot)
+        lock (_lifecycle)
         {
-            // Per-output guard: one sick channel throwing must not unwind this callback, which
-            // would cut audio to every other output. Costs nothing on the happy path and takes
-            // no lock - this runs on the capture thread ~100 times a second.
+            MMDevice? pending = null;
             try
             {
-                output.Write(e.Buffer, e.BytesRecorded);
+                pending = AudioDevices.FindRenderById(sourceId)
+                    ?? throw new InvalidOperationException("Source is offline.");
+                Start(pending);
+                pending = null;
+                pending = AudioDevices.FindRenderById(targetId)
+                    ?? throw new InvalidOperationException("Output is offline.");
+                AddOutput(pending, latencyMs);
+                pending = null;
             }
-            catch (Exception ex)
+            catch
             {
-                output.NoteWriteFailure(ex);
+                StopCore();
+                if (pending is not null) AudioCleanup.Try(pending.Dispose, "Engine: failed route cleanup");
+                throw;
             }
         }
     }
 
-    public OutputChannel AddOutput(MMDevice device, int latencyMs = 100)
+    internal void Start(IAudioEndpoint source)
     {
-        if (_capture is null)
-            throw new InvalidOperationException("Engine is not started.");
-
-        var channel = new OutputChannel(device, _capture.WaveFormat, latencyMs);
-        lock (_lock)
+        lock (_lifecycle)
         {
-            _outputs.Add(channel);
-            _outputsSnapshot = _outputs.ToArray();
+            StopCore();
+            string id = source.Id;
+            Log.Write($"Engine.Start: source='{source.Name}'");
+            var session = new CaptureSession(this, source, id, source.OpenCapture());
+            try
+            {
+                session.Start();
+            }
+            catch
+            {
+                session.Close();
+                throw;
+            }
         }
-        return channel;
+    }
+
+    private void ReportLoss(CaptureSession session, Exception? error)
+    {
+        // NAudio can post an already-copied delegate to a synchronization context.
+        if (!ReferenceEquals(_session, session)) return;
+        Log.Callbacks.TryWrite("Engine: capture stopped unexpectedly (source lost)", error);
+        if (ReferenceEquals(_session, session)) SourceLost?.Invoke(error);
+    }
+
+    /// <summary>On failure the caller still owns <paramref name="device"/>.</summary>
+    public OutputChannel AddOutput(MMDevice device, int latencyMs = 100) =>
+        AddOutput(new AudioEndpoint(device), latencyMs);
+
+    public OutputChannel AddOutput(MMDevice device, int latencyMs, float gain, bool muted, EqSettings? eq) =>
+        AddOutput(new AudioEndpoint(device), latencyMs, gain, muted, eq);
+
+    internal OutputChannel AddOutput(IAudioEndpoint device, int latencyMs = 100,
+        float gain = 1, bool muted = false, EqSettings? eq = null)
+    {
+        lock (_lifecycle)
+        {
+            if (_session is not { IsCapturing: true } session)
+                throw new InvalidOperationException("Engine is not capturing.");
+
+            if (string.Equals(device.Id, session.SourceId, StringComparison.OrdinalIgnoreCase))
+                throw new ArgumentException("Cannot mirror a source to itself.", nameof(device));
+            return session.AddOutput(device, latencyMs, gain, muted, eq);
+        }
     }
 
     public void RemoveOutput(OutputChannel channel)
     {
-        lock (_lock)
+        lock (_lifecycle)
         {
-            _outputs.Remove(channel);
-            _outputsSnapshot = _outputs.ToArray();
+            _session?.RemoveOutput(channel);
         }
-        channel.Dispose();
     }
 
     public void Stop()
     {
-        // Every teardown step is guarded: a source device that already went away makes the
-        // driver throw from Stop/Dispose, and an escaping exception would leave the engine
-        // holding a dead capture and undisposed outputs, so it could never start again.
-        if (_capture is not null)
+        lock (_lifecycle)
         {
-            // Unsubscribe RecordingStopped first so the resulting stop is not mistaken for a
-            // lost source (it is an intentional teardown).
-            _capture.RecordingStopped -= OnRecordingStopped;
-            _capture.DataAvailable -= OnDataAvailable;
-            try
-            {
-                _capture.StopRecording();
-            }
-            catch (Exception ex)
-            {
-                Log.Write($"Engine.Stop: StopRecording failed: {ex.Message}");
-            }
-            try
-            {
-                _capture.Dispose();
-            }
-            catch (Exception ex)
-            {
-                Log.Write($"Engine.Stop: capture dispose failed: {ex.Message}");
-            }
-            _capture = null;
+            StopCore();
         }
-        _isCapturing = false;
+    }
 
-        OutputChannel[] outputs;
-        lock (_lock)
-        {
-            outputs = _outputs.ToArray();
-            _outputs.Clear();
-            _outputsSnapshot = Array.Empty<OutputChannel>();
-        }
-        foreach (var output in outputs)
-        {
-            try
-            {
-                output.Dispose();
-            }
-            catch (Exception ex)
-            {
-                Log.Write($"Engine.Stop: output dispose failed: {ex.Message}");
-            }
-        }
+    private void StopCore()
+    {
+        var session = _session;
+        if (session is null) return;
 
-        try
-        {
-            Source?.Dispose();
-        }
-        catch (Exception ex)
-        {
-            Log.Write($"Engine.Stop: source dispose failed: {ex.Message}");
-        }
-        Source = null;
-        SourceId = null;
+        _session = null;
+        session.Close();
+        AudioCleanup.Try(session.Source.Dispose, "Engine.Stop: source dispose");
     }
 
     public void Dispose() => Stop();
+
+    // Each capture owns its handlers and snapshot. An in-flight callback can only
+    // see outputs from its own session, even if a restart reuses the same endpoint id.
+    private sealed class CaptureSession(MirrorEngine engine, IAudioEndpoint source, string id, IWaveIn capture)
+    {
+        // Only protects publication against an unsolicited stop. Never run driver code,
+        // logging or subscribers under this lock.
+        private readonly Lock _publication = new();
+        private volatile StoppedEventArgs? _stopped;
+        private volatile OutputChannel[] _outputs = [];
+
+        public IAudioEndpoint Source => source;
+        public string SourceId => id;
+        public bool IsCapturing => _stopped is null;
+
+        public void Start()
+        {
+            capture.DataAvailable += OnDataAvailable;
+            capture.RecordingStopped += OnRecordingStopped;
+            capture.StartRecording();
+            Log.Write($"Engine.Start: capture format={capture.WaveFormat}");
+
+            lock (_publication)
+            {
+                // A driver can stop before StartRecording even returns. Treat this as
+                // a failed Start, without publishing the source or raising SourceLost.
+                if (_stopped is not null)
+                    throw new InvalidOperationException("Capture stopped during startup.", _stopped.Exception);
+                engine._session = this;
+            }
+        }
+
+        // The engine releases the source separately, only for a published session.
+        public void Close()
+        {
+            var outputs = _outputs;
+            _outputs = [];
+            AudioCleanup.Try(() => capture.RecordingStopped -= OnRecordingStopped, "Engine.Stop: detach stop handler");
+            AudioCleanup.Try(() => capture.DataAvailable -= OnDataAvailable, "Engine.Stop: detach data handler");
+            AudioCleanup.Try(capture.StopRecording, "Engine.Stop: StopRecording");
+            AudioCleanup.Try(capture.Dispose, "Engine.Stop: capture dispose");
+            foreach (var output in outputs)
+                AudioCleanup.Try(output.Dispose, "Engine.Stop: output dispose");
+        }
+
+        private void OnRecordingStopped(object? sender, StoppedEventArgs e)
+        {
+            if (!ReferenceEquals(sender, capture)) return;
+            lock (_publication)
+            {
+                if (_stopped is not null) return;
+                _stopped = e;
+            }
+            engine.ReportLoss(this, e.Exception);
+        }
+
+        public OutputChannel AddOutput(IAudioEndpoint device, int latencyMs, float gain, bool muted, EqSettings? eq)
+        {
+            var current = _outputs;
+            var next = new OutputChannel[current.Length + 1];
+            current.CopyTo(next, 0);
+            var channel = new OutputChannel(device, capture.WaveFormat, latencyMs, gain, muted, eq);
+            next[^1] = channel;
+            lock (_publication)
+            {
+                if (IsCapturing && ReferenceEquals(engine._session, this))
+                {
+                    _outputs = next;
+                    return channel;
+                }
+            }
+
+            // The source died while opening the player. AddOutput never handed the
+            // channel back, so the caller still has to release the endpoint.
+            channel.AbortActivation();
+            throw new InvalidOperationException("Capture stopped while opening the output.");
+        }
+
+        public void RemoveOutput(OutputChannel channel)
+        {
+            var current = _outputs;
+            int index = Array.IndexOf(current, channel);
+            if (index < 0) return;
+            var next = new OutputChannel[current.Length - 1];
+            Array.Copy(current, next, index);
+            Array.Copy(current, index + 1, next, index, next.Length - index);
+            _outputs = next;
+            channel.Dispose();
+        }
+
+        private void OnDataAvailable(object? sender, WaveInEventArgs e)
+        {
+            if (!ReferenceEquals(sender, capture) || !ReferenceEquals(engine._session, this) || !IsCapturing)
+                return;
+
+            // A concurrent removal may allow one last Write. The disposed guard drops it.
+            foreach (var output in _outputs)
+            {
+                try { output.Write(e.Buffer, e.BytesRecorded); }
+                catch (Exception ex) { output.NoteWriteFailure(ex); }
+            }
+        }
+    }
 }

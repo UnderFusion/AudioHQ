@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Concurrent;
 using System.Diagnostics;
 using NAudio.CoreAudioApi;
 
@@ -16,12 +15,27 @@ namespace AudioHQ.Core;
 /// </summary>
 public sealed class AppSession : IAppSessionInfo
 {
-    // Dead pids whose lookup failure was already logged (see ResolveProcess).
-    private static readonly ConcurrentDictionary<uint, byte> FailedPidsLogged = new();
+    // The panel refreshes every 2 s and one snapshot can hold several sessions of the same
+    // process (browsers/Electron). Resolving the exe path and its version resource is the
+    // expensive part. Include the session instance in the key so a reused process id
+    // cannot label a new app with an old app's name or icon.
+    private const int ProcessCacheCapacity = 128;
+    private static readonly TimeSpan ProcessCacheTtl = TimeSpan.FromSeconds(30);
+    private static readonly BoundedCache<(uint Pid, string Session), ProcessIdentity> ProcessCache =
+        new(ProcessCacheCapacity, ProcessCacheTtl);
+
+    // Windows keeps sessions of exited processes around; log a dead pid once per bounded
+    // window instead of on every refresh (issue #11). Bounded so it cannot grow forever.
+    private static readonly BoundedCache<uint, byte> ProcessFailureLog =
+        new(256, TimeSpan.FromMinutes(10));
+
+    private readonly record struct ProcessIdentity(string ExePath, string FriendlyName);
 
     // Rooting the session's own volume object is enough to keep it usable: its COM reference
     // is independent of the device and the enumerator that produced it, so it survives both
-    // going away (the caller disposes the device right after taking the snapshot).
+    // going away (the caller disposes the device right after taking the snapshot). The RCW
+    // is released by its finalizer when this wrapper is collected - never released manually,
+    // because the same COM object may still be reachable from another wrapper.
     private readonly SimpleAudioVolume? _volume;
 
     internal AppSession(AudioSessionControl control)
@@ -33,9 +47,20 @@ public sealed class AppSession : IAppSessionInfo
         IconPath = TryGet(() => control.IconPath) ?? "";
         Key = ResolveKey(control, ProcessId);
 
-        var (exe, friendly) = ResolveProcess(ProcessId, TryGet(() => control.DisplayName) ?? "");
+        // System sounds has a fixed label and identity, and the reconciler drops it anyway,
+        // so skip its process lookup (and the COM DisplayName read) entirely.
+        string exe = "";
+        string friendly;
+        if (IsSystemSounds)
+        {
+            friendly = "System sounds";
+        }
+        else
+        {
+            (exe, friendly) = ResolveProcess(ProcessId, Key, control);
+        }
         ExecutablePath = exe;
-        FriendlyName = IsSystemSounds ? "System sounds" : friendly;
+        FriendlyName = friendly;
         AppKey = ResolveAppKey(IsSystemSounds, ExecutablePath, FriendlyName, IconPath);
     }
 
@@ -90,24 +115,36 @@ public sealed class AppSession : IAppSessionInfo
         return "name:" + friendly.Trim().ToUpperInvariant();
     }
 
+    private static (string exe, string friendly) ResolveProcess(uint pid, string key, AudioSessionControl control)
+    {
+        bool cacheable = pid != 0 && !key.StartsWith("pid:", StringComparison.Ordinal);
+        if (cacheable && ProcessCache.TryGet((pid, key), out var cached))
+            return (cached.ExePath, cached.FriendlyName);
+
+        string displayName = TryGet(() => control.DisplayName) ?? "";
+        if (pid == 0) return ("", Clean(displayName) ?? "Unknown");
+        var (exe, friendly) = LookupProcess(pid, displayName);
+        if (cacheable) ProcessCache.Set((pid, key), new ProcessIdentity(exe, friendly));
+        return (exe, friendly);
+    }
+
     // Friendly name priority: exe FileDescription (what the Windows mixer shows) -> process
     // name -> the session's declared DisplayName -> "Unknown".
-    private static (string exe, string friendly) ResolveProcess(uint pid, string displayName)
+    private static (string exe, string friendly) LookupProcess(uint pid, string displayName)
     {
-        if (pid == 0) return ("", Clean(displayName) ?? "Unknown");
         try
         {
             using var process = Process.GetProcessById((int)pid);
 
             string exe = "";
             try { exe = process.MainModule?.FileName ?? ""; }
-            catch (Exception ex) { Log.Write($"AppSession: exe path for pid {pid} unavailable: {ex.Message}"); }
+            catch (Exception ex) { LogProcessFailureOnce(pid, $"AppSession: exe path for pid {pid} unavailable: {ex.Message}"); }
 
             string? description = null;
             if (exe.Length > 0)
             {
                 try { description = Clean(FileVersionInfo.GetVersionInfo(exe).FileDescription); }
-                catch (Exception ex) { Log.Write($"AppSession: version info for '{exe}' failed: {ex.Message}"); }
+                catch (Exception ex) { LogProcessFailureOnce(pid, $"AppSession: version info for '{exe}' failed: {ex.Message}"); }
             }
 
             string friendly = description ?? Clean(displayName) ?? Clean(process.ProcessName) ?? "Unknown";
@@ -115,18 +152,22 @@ public sealed class AppSession : IAppSessionInfo
         }
         catch (Exception ex)
         {
-            // Windows keeps sessions of exited processes around, and the 2s refresh would
-            // log the same dead pid forever (issue #11): log each pid once.
-            if (FailedPidsLogged.TryAdd(pid, 0))
-                Log.Write($"AppSession: process {pid} lookup failed: {ex.Message}");
+            LogProcessFailureOnce(pid, $"AppSession: process {pid} lookup failed: {ex.Message}");
             return ("", Clean(displayName) ?? "Unknown");
         }
+    }
+
+    private static void LogProcessFailureOnce(uint pid, string message)
+    {
+        if (ProcessFailureLog.TryGet(pid, out _)) return;
+        ProcessFailureLog.Set(pid, 0);
+        Log.Write(message);
     }
 
     // Drop resource-string DisplayNames (e.g. "@%SystemRoot%\System32\...,-1") and blanks.
     private static string? Clean(string? value)
     {
-        if (string.IsNullOrWhiteSpace(value) || value.StartsWith("@", StringComparison.Ordinal)) return null;
+        if (string.IsNullOrWhiteSpace(value) || value.StartsWith('@')) return null;
         return value.Trim();
     }
 

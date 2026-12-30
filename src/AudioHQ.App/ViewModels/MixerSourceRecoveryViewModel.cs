@@ -1,30 +1,33 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
-using System.Linq;
-using System.Runtime.InteropServices;
 using AudioHQ.Core;
 using NAudio.CoreAudioApi;
 
 namespace AudioHQ.App.ViewModels;
 
-/// <summary>Owns source selection, device-list refresh, capture restart and resume recovery.</summary>
+/// <summary>Coordinates capture, endpoint snapshots and output intent on the UI thread.</summary>
 public sealed class MixerSourceRecoveryViewModel
 {
+    private enum Trigger { Watchdog, DevicesChanged, SourceLost, Resume, Restart }
+
+    public static TimeSpan HealthInterval { get; } = TimeSpan.FromSeconds(3);
+    private static readonly TimeSpan ClockJumpThreshold = TimeSpan.FromSeconds(20);
+    private const int ResumeGraceTicks = 10;
+
     private readonly MirrorEngine _engine;
-    private readonly ObservableCollection<MMDevice> _sources;
     private readonly ObservableCollection<ChannelViewModel> _channels;
     private readonly Action<string, bool> _setStatus;
     private readonly Action _clearStatus;
     private readonly Action _save;
     private readonly Action _sourceChanged;
-    private readonly HashSet<string> _unstartableSources = new();
     private readonly SourceDeviceSync _deviceSync;
+    private readonly SourceRecoveryPolicy _policy = new(TimeProvider.System);
+    private SourceDevice? _selected;
     private bool _recovering;
+    private bool _hardRefreshPending;
     private int _resumeTicksLeft;
     private DateTime _lastTickUtc = DateTime.UtcNow;
-    private string? _pendingDefaultId;
-    private int _pendingDefaultTicks;
 
     public MixerSourceRecoveryViewModel(
         MirrorEngine engine,
@@ -36,211 +39,112 @@ public sealed class MixerSourceRecoveryViewModel
         Action sourceChanged)
     {
         _engine = engine;
-        _sources = sources;
         _channels = channels;
         _setStatus = setStatus;
         _clearStatus = clearStatus;
         _save = save;
         _sourceChanged = sourceChanged;
-        // This class decides WHEN to look at the devices; _deviceSync does the reconciling.
-        _deviceSync = new SourceDeviceSync(
-            sources, channels, _unstartableSources,
-            () => SelectedSource,
-            replacement => SelectedSource = replacement,
-            save);
+        _deviceSync = new SourceDeviceSync(sources);
     }
 
-    /// <summary>How often the background watchdog re-checks devices and engine health.</summary>
-    public static TimeSpan HealthInterval { get; } = TimeSpan.FromSeconds(3);
-
-    /// <summary>Watchdog ticks with forced channel-retry budgets after a resume (~30 s).</summary>
-    private const int ResumeGraceTicks = 10;
-
-    /// <summary>A tick gap this large means the machine slept through timer time - treat as resume.</summary>
-    private static readonly TimeSpan ClockJumpThreshold = TimeSpan.FromSeconds(20);
-
-    /// <summary>
-    /// Consecutive watchdog ticks the system default must stay put before capture follows it
-    /// (~6 s). A replugging USB adapter flips the Windows default back and forth for a few
-    /// seconds; following it instantly would bounce capture across devices.
-    /// </summary>
-    private const int FollowDefaultStableTicks = 2;
-
-    public MMDevice? SelectedSource { get; private set; }
+    public MMDevice? SelectedSource => _selected?.Device;
     public string? PreferredSourceId { get; private set; }
-    public string SourceName => SelectedSource?.FriendlyName ?? "(no source)";
+    public string SourceName => _selected?.Name ?? "(no source)";
 
     public void Initialize(string? preferredSourceId)
     {
-        PreferredSourceId = preferredSourceId;
-        SelectedSource = ResolveSource();
+        PreferredSourceId = string.IsNullOrWhiteSpace(preferredSourceId) ? null : preferredSourceId;
+        _deviceSync.Initialize();
+        string? id = SourceSelectionRules.Resolve(_deviceSync.Ids, PreferredSourceId, AudioDevices.TryGetDefaultRenderId);
+        _selected = _deviceSync.Find(id);
     }
 
     public void SelectSource(MMDevice source)
     {
-        if (source == SelectedSource) return;
-        SelectedSource = source;
-        PreferredSourceId = source.ID;
-        _unstartableSources.Remove(source.ID);
-        RestartEngine(source);
+        // List replacements can synchronously update the two-way selection binding.
+        if (_recovering || ReferenceEquals(source, SelectedSource)) return;
+        if (_deviceSync.Find(source) is not { } choice) return;
+        PreferredSourceId = choice.Id;
+        _policy.AllowRetry(choice.Id);
+        Run(Trigger.Restart, refreshDevices: false, choice.Id);
         _save();
-        _sourceChanged();
+    }
+
+    public void SetFollowDefault(bool follow)
+    {
+        if (_recovering || follow == (PreferredSourceId is null)) return;
+        if (!follow && _selected is null) return;
+        PreferredSourceId = follow ? null : _selected!.Id;
+        _policy.Reset();
+        Log.Write($"Follow Windows default: {follow}");
+        string? target = follow ? AudioDevices.TryGetDefaultRenderId() : PreferredSourceId;
+        if (!_engine.IsCapturing || target != _engine.SourceId)
+            Run(Trigger.Restart, refreshDevices: true, target);
+        else
+            _sourceChanged();
+        _save();
+    }
+
+    /// <summary>Start the caller's selection without changing the saved preference.</summary>
+    public void RestartEngine(MMDevice source)
+    {
+        if (_deviceSync.Find(source) is { } choice)
+            Run(Trigger.Restart, refreshDevices: false, choice.Id);
     }
 
     public void HandleSourceLost(Exception? error)
     {
+        // A queued loss can arrive after a device notification has already restored capture.
+        if (_engine.IsCapturing || _recovering || (_selected is null && _engine.SourceId is null)) return;
         Log.Write($"MixerSourceRecovery: source lost ({error?.Message ?? "device removed"}), recovering");
         _setStatus($"Source '{SourceName}' disconnected - recovering...", false);
-        TryRecover();
+        Run(Trigger.SourceLost);
     }
 
-    public void HealthCheck()
+    /// <summary>Every three seconds. A cached tick still validates the default and retries failures.</summary>
+    public void HealthCheck(bool refreshDevices = true)
     {
-        try
-        {
-            var now = DateTime.UtcNow;
-            bool sleptThrough = now - _lastTickUtc > HealthInterval + ClockJumpThreshold;
-            _lastTickUtc = now;
-            if (sleptThrough)
-            {
-                Log.Write("HealthCheck: timer gap detected (sleep/resume), forcing full recovery");
-                BeginResumeRecovery();
-                return;
-            }
-
-            _deviceSync.Refresh();
-
-            bool sourceGone = _engine.SourceId is not null
-                              && _sources.All(d => d.ID != _engine.SourceId);
-
-            if (_engine.IsCapturing && !sourceGone)
-            {
-                TrySwitchToPreferred();
-                TryFollowSystemDefault();
-                ReactivateWantedChannels();
-                return;
-            }
-
-            if (_sources.Count == 0)
-            {
-                _setStatus("No audio output device available. Connect a device.", true);
-                return;
-            }
-
-            Log.Write($"HealthCheck: recovery needed (capturing={_engine.IsCapturing}, sourceGone={sourceGone})");
-            TryRecover();
-            ReactivateWantedChannels();
-        }
-        catch (Exception ex)
-        {
-            Log.Write($"HealthCheck failed: {ex}");
-        }
+        var now = DateTime.UtcNow;
+        bool sleptThrough = now - _lastTickUtc > HealthInterval + ClockJumpThreshold;
+        _lastTickUtc = now;
+        Run(sleptThrough ? Trigger.Resume : Trigger.Watchdog, sleptThrough || refreshDevices);
     }
 
-    public void BeginResumeRecovery()
-    {
-        try
-        {
-            Log.Write("Resume detected: refreshing devices and restarting the engine");
-            _resumeTicksLeft = ResumeGraceTicks;
-            _unstartableSources.Clear();
-            foreach (var channel in _channels) channel.ResetAutoRetry();
-            HardRefreshSources();
-            TryRecover();
-        }
-        catch (Exception ex)
-        {
-            Log.Write($"Resume recovery failed: {ex}");
-        }
-    }
+    /// <summary>A debounced notification refreshes devices without advancing watchdog time.</summary>
+    public void OnDevicesChanged() => Run(Trigger.DevicesChanged);
 
-    public void RestartEngine(MMDevice source)
-    {
-        // Any capture restart invalidates a half-observed default-device change.
-        ResetFollowDefault();
-        foreach (var channel in _channels) channel.Suspend();
+    public void BeginResumeRecovery() => Run(Trigger.Resume);
 
-        string sourceId = source.ID;
-        bool started = false;
-        try
-        {
-            var live = AudioDevices.FindRenderById(sourceId)
-                ?? throw new InvalidOperationException($"Device '{source.FriendlyName}' is not active.");
-            _engine.Start(live);
-            _clearStatus();
-            started = true;
-        }
-        catch (COMException ex)
-        {
-            Log.Write($"Engine.Start FAILED for '{source.FriendlyName}': {ex}");
-            _engine.Stop();
-            _setStatus((uint)ex.HResult == 0x8889000A
-                ? $"Cannot capture '{source.FriendlyName}': locked in exclusive mode by another app. Pick a different source."
-                : $"Cannot capture '{source.FriendlyName}': error 0x{ex.HResult:X8}. Pick a different source.",
-                true);
-        }
-        catch (Exception ex)
-        {
-            Log.Write($"Engine.Start FAILED for '{source.FriendlyName}': {ex}");
-            _engine.Stop();
-            _setStatus($"Cannot capture '{source.FriendlyName}': {ex.Message}", true);
-        }
-
-        foreach (var channel in _channels)
-            channel.IsSource = channel.DeviceId == sourceId;
-
-        if (started)
-            foreach (var channel in _channels)
-                channel.TryAutoReactivate(force: true);
-    }
-
-    private void ReactivateWantedChannels()
-    {
-        bool resumeGrace = _resumeTicksLeft > 0;
-        if (resumeGrace) _resumeTicksLeft--;
-
-        foreach (var channel in _channels)
-        {
-            if (resumeGrace) channel.ResetAutoRetry();
-            channel.TryAutoReactivate();
-        }
-    }
-
-    /// <summary>Re-enumerate every endpoint with a fresh COM instance (post-resume).</summary>
-    private void HardRefreshSources()
-    {
-        _deviceSync.HardRefresh();
-        _sourceChanged();
-    }
-
-    private void TryRecover()
+    private void Run(Trigger trigger, bool refreshDevices = true, string? requestedId = null)
     {
         if (_recovering) return;
         _recovering = true;
         try
         {
-            _deviceSync.Refresh();
-
-            var source = ResolveSource();
-            if (source is null)
+            if (trigger == Trigger.Resume)
             {
-                _setStatus("No audio output device available. Connect a device.", true);
-                return;
+                Log.Write("Resume detected: refreshing devices and restarting capture");
+                _lastTickUtc = DateTime.UtcNow;
+                _hardRefreshPending = true;
+                _resumeTicksLeft = ResumeGraceTicks;
+                _policy.Reset();
+                foreach (var channel in _channels) channel.ResetAutoRetry();
             }
 
-            bool switched = source.ID != SelectedSource?.ID;
-            SelectedSource = source;
-            RestartEngine(source);
+            // Debouncing can hide a disconnect/reconnect under the same id. Renew the UI
+            // wrappers on notifications and loss, while routine polls retain unchanged ones.
+            if (trigger is Trigger.DevicesChanged or Trigger.SourceLost ||
+                (trigger == Trigger.Watchdog && _selected is not null && !_engine.IsCapturing))
+                _hardRefreshPending = true;
 
-            if (_engine.IsCapturing)
-            {
-                if (switched)
-                    _setStatus($"Source switched to '{source.FriendlyName}'.", false);
-                else
-                    _clearStatus();
-                _sourceChanged();
-                _save();
-            }
+            // One snapshot per pass. Keep a deferred or failed hard refresh due until it succeeds.
+            bool refreshed = refreshDevices && _deviceSync.Refresh(_hardRefreshPending);
+            if (refreshed) _hardRefreshPending = false;
+            RecoverCapture(trigger, requestedId, refreshed);
+        }
+        catch (Exception ex)
+        {
+            Log.Write($"Source recovery ({trigger}) failed: {ex}");
         }
         finally
         {
@@ -248,110 +152,78 @@ public sealed class MixerSourceRecoveryViewModel
         }
     }
 
-    private void TrySwitchToPreferred()
+    private void RecoverCapture(Trigger trigger, string? requestedId, bool refreshed)
     {
-        if (!SourceSelectionRules.ShouldSwitchToPreferred(
-                PreferredSourceId, _engine.SourceId, _unstartableSources,
-                _sources.Select(d => d.ID).ToList())) return;
+        var previous = _selected;
+        var ids = _deviceSync.Ids;
+        var current = _engine.IsCapturing ? _deviceSync.Find(_engine.SourceId) : null;
+        bool watchdog = trigger == Trigger.Watchdog;
+        bool forceRestart = trigger is Trigger.Restart or Trigger.Resume;
+        string? switchTo = current is null || forceRestart ? null
+            : _policy.GetSwitchTarget(ids, PreferredSourceId, current.Id, AudioDevices.TryGetDefaultRenderId, watchdog);
 
-        var preferred = _sources.First(d => d.ID == PreferredSourceId);
-        var fallback = SelectedSource;
-        Log.Write($"HealthCheck: preferred source '{preferred.FriendlyName}' is back, switching from fallback '{fallback?.FriendlyName ?? "(none)"}'");
-        SelectedSource = preferred;
-        RestartEngine(preferred);
-
-        if (_engine.IsCapturing)
+        SourceCapture? capture = null;
+        if (current is null || forceRestart || switchTo is not null)
         {
-            _setStatus($"Source restored to '{preferred.FriendlyName}'.", false);
-            _sourceChanged();
-            return;
+            foreach (var channel in _channels) channel.Suspend();
+            // The driver can still report capturing after removal. Stop even with no replacement.
+            if ((current is null || trigger == Trigger.Resume) && (_engine.IsCapturing || _engine.SourceId is not null))
+                _engine.Stop();
+
+            capture = new SourceCapture(_engine);
+            string? started = _policy.TryStart(
+                ids, requestedId ?? switchTo ?? PreferredSourceId,
+                trigger == Trigger.Resume ? null : current?.Id,
+                () => switchTo is not null && PreferredSourceId is null ? switchTo : AudioDevices.TryGetDefaultRenderId(),
+                id => _deviceSync.Find(id) is { } source && capture.TryStart(source));
+            _selected = _deviceSync.Find(started);
+            if (_selected is null && _engine.IsCapturing) _engine.Stop();
+        }
+        else
+        {
+            // A hard refresh or a renamed endpoint can replace the selected UI instance.
+            _selected = current;
         }
 
-        _unstartableSources.Add(preferred.ID);
-        Log.Write($"Preferred source '{preferred.FriendlyName}' would not start; staying on fallback");
-        if (fallback is not null)
+        if (refreshed)
         {
-            SelectedSource = fallback;
-            RestartEngine(fallback);
+            if (ChannelDeviceSync.Reconcile(_channels, _deviceSync.Endpoints, _selected?.Id)) _save();
         }
-        _sourceChanged();
+        else if (capture is not null)
+            foreach (var channel in _channels) channel.IsSource = channel.DeviceId == _selected?.Id;
+
+        if (!ReferenceEquals(previous, _selected) || trigger == Trigger.Restart) _sourceChanged();
+        if (capture is not null) ReportCapture(previous?.Id, switchTo, capture, ids.Count);
+        if (_selected is not null && _engine.IsCapturing)
+            ReactivateWantedChannels(watchdog, force: capture is not null);
     }
 
-    /// <summary>
-    /// With no saved preference the mixer tracks the Windows default device. The instant
-    /// fallback in <see cref="TryRecover"/> keeps audio alive when the captured source
-    /// vanishes; this brings capture back once the default (e.g. a replugged USB adapter,
-    /// or a default the user changed by hand) has been stable for a couple of ticks.
-    /// </summary>
-    private void TryFollowSystemDefault()
+    private void ReactivateWantedChannels(bool watchdog, bool force)
     {
-        if (PreferredSourceId is not null) return;
-
-        string? defaultId;
-        try
+        bool resumeGrace = watchdog && _resumeTicksLeft > 0;
+        if (resumeGrace) _resumeTicksLeft--;
+        foreach (var channel in _channels)
         {
-            using var systemDefault = AudioDevices.GetDefaultRender();
-            defaultId = systemDefault.ID;
+            if (resumeGrace) channel.ResetAutoRetry();
+            if (channel.DeviceId != _engine.SourceId) channel.TryAutoReactivate(force);
         }
-        catch (Exception ex)
-        {
-            Log.Write($"FollowSystemDefault: default lookup failed: {ex.Message}");
-            return;
-        }
-
-        if (!SourceSelectionRules.ShouldFollowDefault(
-                PreferredSourceId, defaultId, _engine.SourceId, _unstartableSources,
-                _sources.Select(d => d.ID).ToList()))
-        {
-            ResetFollowDefault();
-            return;
-        }
-
-        // Time validation: only act on a default that stayed put for consecutive ticks.
-        if (_pendingDefaultId != defaultId)
-        {
-            _pendingDefaultId = defaultId;
-            _pendingDefaultTicks = 1;
-            return;
-        }
-        if (++_pendingDefaultTicks < FollowDefaultStableTicks) return;
-
-        var target = _sources.First(d => d.ID == defaultId);
-        var fallback = SelectedSource;
-        Log.Write($"FollowSystemDefault: no saved preference, Windows default is '{target.FriendlyName}', switching from '{fallback?.FriendlyName ?? "(none)"}'");
-        SelectedSource = target;
-        RestartEngine(target);
-
-        if (_engine.IsCapturing)
-        {
-            _setStatus($"Source followed the Windows default to '{target.FriendlyName}'.", false);
-            _sourceChanged();
-            _save();
-            return;
-        }
-
-        _unstartableSources.Add(target.ID);
-        Log.Write($"FollowSystemDefault: default '{target.FriendlyName}' would not start; staying on fallback");
-        if (fallback is not null)
-        {
-            SelectedSource = fallback;
-            RestartEngine(fallback);
-        }
-        _sourceChanged();
     }
 
-    private void ResetFollowDefault()
+    private void ReportCapture(string? previousId, string? switchTo, SourceCapture capture, int deviceCount)
     {
-        _pendingDefaultId = null;
-        _pendingDefaultTicks = 0;
-    }
-
-    private MMDevice? ResolveSource()
-    {
-        var id = SourceSelectionRules.Resolve(
-            _sources.Select(d => d.ID).ToList(),
-            PreferredSourceId,
-            () => AudioDevices.GetDefaultRender().ID);
-        return id is null ? null : _sources.First(d => d.ID == id);
+        if (capture.FailureStatus(_selected?.Name) is { } error)
+            _setStatus(error, true);
+        else if (deviceCount == 0)
+            _setStatus("No audio output device available. Connect a device.", true);
+        else if (_selected is null)
+            return; // All candidates are cooling down. Preserve the last failure.
+        else if (switchTo is not null)
+            _setStatus(PreferredSourceId is null
+                ? $"Source followed the Windows default to '{SourceName}'."
+                : $"Source restored to '{SourceName}'.", false);
+        else if (previousId != _selected.Id)
+            _setStatus($"Source switched to '{SourceName}'.", false);
+        else
+            _clearStatus();
     }
 }

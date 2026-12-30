@@ -42,4 +42,7 @@ public static class SettingsLocation
     public static string FilePath => Path.Combine(Directory, FileName);
 
     public static string LegacyFilePath => Path.Combine(LegacyDirectory, FileName);
+
+    /// <summary>Last known-good copy kept beside the live file by the atomic save (settings.json.bak).</summary>
+    public static string BackupFilePath => SettingsFile.BackupPathFor(FilePath);
 }

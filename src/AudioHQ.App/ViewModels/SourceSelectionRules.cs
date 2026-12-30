@@ -19,12 +19,30 @@ public static class SourceSelectionRules
     /// the system default touches COM - it is only consulted when the preferred device is
     /// absent.
     /// </summary>
-    public static string? Resolve(IReadOnlyList<string> sourceIds, string? preferredId, Func<string?> defaultId)
+    public static string? Resolve(IReadOnlyList<string> sourceIds, string? preferredId, Func<string?> defaultId) =>
+        Candidates(sourceIds, preferredId, null, defaultId, Array.Empty<string>()).FirstOrDefault();
+
+    /// <summary>
+    /// Try each eligible id once. A failed switch should return to the last working capture
+    /// before considering unrelated endpoints. Reading the Windows default is lazy.
+    /// </summary>
+    internal static IEnumerable<string> Candidates(
+        IReadOnlyList<string> sourceIds,
+        string? targetId,
+        string? lastWorkingId,
+        Func<string?> defaultId,
+        IReadOnlyCollection<string> unstartableIds)
     {
-        if (preferredId is not null && sourceIds.Contains(preferredId)) return preferredId;
-        var fallback = defaultId();
-        if (fallback is not null && sourceIds.Contains(fallback)) return fallback;
-        return sourceIds.Count > 0 ? sourceIds[0] : null;
+        var remaining = sourceIds.ToHashSet();
+        remaining.ExceptWith(unstartableIds);
+        if (targetId is not null && remaining.Remove(targetId)) yield return targetId;
+        if (lastWorkingId is not null && remaining.Remove(lastWorkingId)) yield return lastWorkingId;
+        if (remaining.Count == 0) yield break;
+
+        string? systemDefault = defaultId();
+        if (systemDefault is not null && remaining.Remove(systemDefault)) yield return systemDefault;
+        foreach (var id in sourceIds)
+            if (remaining.Remove(id)) yield return id;
     }
 
     /// <summary>

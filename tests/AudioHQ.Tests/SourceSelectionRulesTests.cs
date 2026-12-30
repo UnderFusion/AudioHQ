@@ -42,7 +42,8 @@ public sealed class SourceSelectionRulesTests
     [Fact]
     public void Resolve_ReturnsNull_WhenThereIsNothingToCaptureFrom()
     {
-        Assert.Null(SourceSelectionRules.Resolve(Array.Empty<string>(), "dev-a", () => null));
+        Assert.Null(SourceSelectionRules.Resolve(Array.Empty<string>(), "dev-a",
+            () => throw new InvalidOperationException("No default lookup for an empty list.")));
     }
 
     [Fact]
@@ -69,8 +70,7 @@ public sealed class SourceSelectionRulesTests
     [Fact]
     public void ShouldSwitchToPreferred_NotWhenItAlreadyProvedUnstartable()
     {
-        // A preferred device that failed to start once must not be retried every watchdog
-        // tick - it stays on the fallback until something resets the unstartable set.
+        // The watchdog stays on the fallback while a failed preference is cooling down.
         Assert.False(SourceSelectionRules.ShouldSwitchToPreferred(
             "dev-a", capturedId: "dev-b", unstartableIds: new[] { "dev-a" }, presentIds: Sources));
     }

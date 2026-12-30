@@ -188,6 +188,7 @@ public sealed class ChannelViewModel : ViewModelBase
         get => _isMuted;
         set
         {
+            if (_isMuted == value) return;
             _isMuted = value;
             if (_lifecycle.Channel is not null) _lifecycle.Channel.Muted = value;
             OnPropertyChanged();
@@ -200,6 +201,9 @@ public sealed class ChannelViewModel : ViewModelBase
         get => _gain;
         set
         {
+            if (!double.IsFinite(value)) return;
+            value = Math.Clamp(value, MixerSettingsSanitizer.MinGain, MixerSettingsSanitizer.MaxGain);
+            if (_gain == value) return;
             _gain = value;
             if (_lifecycle.Channel is not null) _lifecycle.Channel.Gain = (float)value;
             OnPropertyChanged();

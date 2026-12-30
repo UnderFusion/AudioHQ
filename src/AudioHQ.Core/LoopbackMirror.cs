@@ -1,85 +1,44 @@
 using NAudio.CoreAudioApi;
-using NAudio.Wave;
-using NAudio.Wave.SampleProviders;
 
 namespace AudioHQ.Core;
 
-/// <summary>
-/// Milestone 1 core: captures everything playing on a source device (WASAPI loopback)
-/// and renders a copy of it on a target device.
-///
-/// Kept as the single-target reference path; the GUI uses <see cref="MirrorEngine"/>.
-/// Follows the same device-ownership rule as the rest of the engine: it OWNS both devices
-/// and disposes them (see the lifetime rules in docs/ARCHITECTURE.md), so callers pass a
-/// fresh <see cref="MMDevice"/> and do not dispose it themselves.
-/// </summary>
+/// <summary>Single-target compatibility API backed by the same pipeline as the app and CLI.</summary>
 public sealed class LoopbackMirror : IDisposable
 {
-    private readonly WasapiLoopbackCapture _capture;
-    private readonly WasapiOut _output;
-    private readonly BufferedWaveProvider _buffer;
-    private readonly MMDevice _source;
-    private readonly MMDevice _target;
+    private readonly MirrorEngine _engine = new();
+    private readonly string _sourceId;
+    private readonly string _targetId;
+    private readonly int _latency;
+    private bool _disposed;
 
     public LoopbackMirror(MMDevice source, MMDevice target, int outputLatencyMs = 100)
     {
-        _source = source;
-        _target = target;
-        _capture = new WasapiLoopbackCapture(source);
+        _sourceId = source.ID;
+        _targetId = target.ID;
+        if (string.Equals(_sourceId, _targetId, StringComparison.OrdinalIgnoreCase))
+            throw new ArgumentException("Cannot mirror a source to itself.", nameof(target));
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(outputLatencyMs);
+        _latency = outputLatencyMs;
 
-        _buffer = new BufferedWaveProvider(_capture.WaveFormat)
-        {
-            DiscardOnBufferOverflow = true,
-            BufferDuration = TimeSpan.FromSeconds(EngineTunables.BufferSeconds),
-        };
-
-        ISampleProvider pipeline = _buffer.ToSampleProvider();
-
-        int targetRate = target.AudioClient.MixFormat.SampleRate;
-        if (_capture.WaveFormat.SampleRate != targetRate)
-            pipeline = new WdlResamplingSampleProvider(pipeline, targetRate);
-
-        _capture.DataAvailable += (_, e) => _buffer.AddSamples(e.Buffer, 0, e.BytesRecorded);
-
-        _output = new WasapiOut(target, AudioClientShareMode.Shared, useEventSync: true, outputLatencyMs);
-        _output.Init(pipeline);
+        // Successful construction takes ownership. Keep only the identities so a
+        // later Start resolves fresh devices even after an unplug or resume.
+        AudioCleanup.Try(source.Dispose, "LoopbackMirror: release source snapshot");
+        AudioCleanup.Try(target.Dispose, "LoopbackMirror: release target snapshot");
     }
 
     public void Start()
     {
-        _capture.StartRecording();
-        _output.Play();
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (_engine.IsCapturing) return;
+        _engine.StartMirror(_sourceId, _targetId, _latency);
     }
 
-    public void Stop()
-    {
-        _capture.StopRecording();
-        _output.Stop();
-    }
+    public void Stop() => _engine.Stop();
 
-    /// <summary>
-    /// Every step is guarded: a device that already went away makes the driver throw, and an
-    /// escaping exception would skip the rest of the teardown and leak the endpoints. Same
-    /// rule as <see cref="MirrorEngine.Stop"/> - teardown never throws.
-    /// </summary>
     public void Dispose()
     {
-        Guard(Stop, "stop");
-        Guard(_capture.Dispose, "capture dispose");
-        Guard(_output.Dispose, "output dispose");
-        Guard(_source.Dispose, "source dispose");
-        Guard(_target.Dispose, "target dispose");
-    }
-
-    private static void Guard(Action step, string what)
-    {
-        try
-        {
-            step();
-        }
-        catch (Exception ex)
-        {
-            Log.Write($"LoopbackMirror: {what} failed: {ex.Message}");
-        }
+        if (_disposed) return;
+        _disposed = true;
+        _engine.Dispose();
     }
 }
