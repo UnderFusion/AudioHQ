@@ -42,6 +42,8 @@ versions with any failure. Inspect `audiohq.log` beside the executable.
 | Drag each window by its header, then by every edge | An open hand shows over the header and closes while moving. Edges resize, header buttons still click, and the main window comes back at the same size after a restart. |
 | Full screen from the header button, a double-click and Win+Up, with the app list open and closed | The mixer is enlarged and centred, drags follow the mouse, and the window returns to its old size. Hiding to the tray and back keeps it full screen. |
 | Switch the header look with every window open | All of them change at once and the faders keep their height. |
+| Right-click the tray icon, then click elsewhere; open it again and pick a scene | The dark menu opens at the pointer, closes on the outside click, and the ticked scene is the current mix. |
+| Right-click a window header and a text box, and hover a button | All show dark menus and tooltips, none in the Windows look. |
 | Enable close-to-tray, detach the mixer and restore | The previously visible windows return together. Exit ends the process. |
 
 For a latency comparison, capture a common impulse at the source and mirrored

@@ -17,7 +17,9 @@
     <SolidColorBrush x:Key="Brush.SurfaceAccent" po:Freeze="True" Color="{StaticResource Color.MasterCard}" />
     <SolidColorBrush x:Key="Brush.BorderAccent" po:Freeze="True" Color="{StaticResource Color.MasterBorder}" />
     <SolidColorBrush x:Key="Brush.Control" po:Freeze="True" Color="{StaticResource Color.Control}" />
-    <SolidColorBrush x:Key="Brush.ComboPopup" po:Freeze="True" Color="{StaticResource Color.ComboPopup}" />
+    <!-- Anything floating above a window: dropdowns, menus, tooltips. -->
+    <SolidColorBrush x:Key="Brush.Popup" po:Freeze="True" Color="{StaticResource Color.Popup}" />
+    <SolidColorBrush x:Key="Brush.PopupDivider" po:Freeze="True" Color="{StaticResource Color.ScrollTrack}" />
     <SolidColorBrush x:Key="Brush.ScrollTrack" po:Freeze="True" Color="{StaticResource Color.ScrollTrack}" />
     <!-- Hairline between groups of rows inside a section card. -->
     <SolidColorBrush x:Key="Brush.Divider" po:Freeze="True" Color="{StaticResource Color.Control}" />
@@ -33,6 +35,7 @@
     <!-- Text -->
     <SolidColorBrush x:Key="Brush.TextPrimary" po:Freeze="True" Color="{StaticResource Color.TextPrimary}" />
     <SolidColorBrush x:Key="Brush.TextMuted" po:Freeze="True" Color="{StaticResource Color.TextMuted}" />
+    <SolidColorBrush x:Key="Brush.TextDisabled" po:Freeze="True" Color="{StaticResource Color.TextMuted}" Opacity="0.6" />
     <!-- Text/glyphs sitting ON a filled accent (green ON pill, red remove button). -->
     <SolidColorBrush x:Key="Brush.OnAccent" po:Freeze="True" Color="{StaticResource Color.White}" />
 

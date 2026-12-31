@@ -20,10 +20,12 @@
                 <!-- One file per control family. -->
                 <ResourceDictionary Source="Resources/Controls/Text.xaml" />
                 <ResourceDictionary Source="Resources/Controls/Cards.xaml" />
+                <ResourceDictionary Source="Resources/Controls/Focus.xaml" />
                 <ResourceDictionary Source="Resources/Controls/Buttons.xaml" />
                 <ResourceDictionary Source="Resources/Controls/Toggles.xaml" />
                 <ResourceDictionary Source="Resources/Controls/Sliders.xaml" />
                 <ResourceDictionary Source="Resources/Controls/ScrollBars.xaml" />
+                <ResourceDictionary Source="Resources/Controls/Popups.xaml" />
                 <ResourceDictionary Source="Resources/Controls/Inputs.xaml" />
                 <ResourceDictionary Source="Resources/Controls/Windows.xaml" />
             </ResourceDictionary.MergedDictionaries>

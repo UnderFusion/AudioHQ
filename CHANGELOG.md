@@ -3,6 +3,17 @@
 All notable changes to AudioHQ. One entry per version bump
 (see the repository versioning conventions - patch bump on every edit batch).
 
+## 0.6.5 - 2026-12-31
+
+- Menus, tooltips and message boxes use the app's dark style instead of the Windows one: the
+  add-channel list, the tray menu, right-click in text boxes and on window headers, and the
+  update and error messages.
+- Long tooltips wrap instead of running across the screen, and device or scene names with an
+  underscore are shown in full in menus.
+- Strips that do not fit the window scroll with a slim bar like the other lists have.
+- Tab shows a blue outline around the focused control instead of the dotted Windows one, and no
+  longer stops on invisible parts of the app volume sliders.
+
 ## 0.6.4 - 2026-12-31
 
 - Full screen shows the whole mixer enlarged and centred, instead of thin faders stretched over

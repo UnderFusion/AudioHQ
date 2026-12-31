@@ -15,7 +15,7 @@
                            TextWrapping="Wrap" TextAlignment="Center"
                            MouseLeftButtonDown="MasterName_MouseLeftButtonDown">
                     <TextBlock.ToolTip>
-                        <TextBlock>
+                        <TextBlock TextWrapping="Wrap">
                             <Run Text="{Binding Master.Name, Mode=OneWay}" />
                             <LineBreak />
                             <Run Text="Double-click to rename" />

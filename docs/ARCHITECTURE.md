@@ -306,8 +306,8 @@ advance that count. Actual device loss bypasses this stabilization period.
   at any fader height.
 - **Window frame.** Every window derives from `AppWindow`, which uses `WindowChrome` to
   replace the Windows title bar with the header in `Controls/Windows.xaml`. The header is
-  still a caption to Windows (`HTCAPTION`), so moving, snapping, the system menu, shadow and
-  rounded corners stay native. That also means WPF gets no mouse input there: a button in the
+  still a caption to Windows (`HTCAPTION`), so moving, snapping, shadow and rounded corners
+  stay native. Right-clicking it opens our own menu; only Alt+Space shows the Windows one. That also means WPF gets no mouse input there: a button in the
   header must use the `HeaderButton` style to be clickable, and `AppWindow` answers
   `WM_SETCURSOR` itself to show the open hand. Dragged strips and app rows set the closed
   hand through `GiveFeedback`. The outer 6 px of a window are its resize edge,
@@ -509,8 +509,9 @@ it touches per-application Windows volumes, not the capture/fan-out pipeline.
 
 - `TrayController` owns a WinForms `NotifyIcon` (the only reason `UseWindowsForms`
   is on) loaded from `app.ico` embedded in the exe as a resource (so the portable
-  single-file build needs no loose icon). It provides a Show/Scenes/Exit menu,
-  restore-on-double-click, and reads `MixerViewModel.TrayOptions.MinimizeToTray` /
+  single-file build needs no loose icon). Right-click opens `TrayMenu` (Show/Scenes/Exit),
+  a WPF menu that must be brought to the foreground or it would not notice a click outside
+  it; it also closes when the app is deactivated. The controller toggles the window on click, and reads `MixerViewModel.TrayOptions.MinimizeToTray` /
   `TrayOptions.CloseToTray` live so the behaviour follows the Options toggles without a
   restart. `MainWindow.OnClosing` defers to it for close-to-tray. Options and EQ are
   owned modeless windows. Hiding to tray snapshots and hides the entire visible owned
@@ -553,6 +554,14 @@ it touches per-application Windows volumes, not the capture/fan-out pipeline.
 - **Dialogs share one skeleton.** Options, Scenes and EQ are a `DialogWindow` with one
   `DialogSectionTitle` + `SectionCard` per topic, with a `SectionDivider` between groups
   inside a card. Every control row is `Size.Control` tall, so neighbours share both edges.
+- **Nothing floating is stock Windows.** `Popups.xaml` owns one surface for dropdowns, menus
+  and tooltips. Code builds menus with `AppMenu`, whose single style reaches every row and
+  submenu; text boxes share `TextEditMenu`. Only tooltips and scrollbars are styled without a
+  key, because WPF creates those itself. `MessageWindow` replaces `MessageBox`, which stays
+  only as the fallback when an error keeps our own window from opening. Windows still draws the
+  tray icon's hover text.
+- **Keyboard focus** is `FocusRing` from `Focus.xaml`; a new focusable style must set it, or the
+  dotted Windows rectangle comes back.
 - **Hover must stay visible in every state.** The EQ glyph sits on a pill that is itself
   accent blue while EQ is on, so its hover lifts the pill's right end one faint step (`Brush.PillHover`)
   instead of turning the glyph blue.

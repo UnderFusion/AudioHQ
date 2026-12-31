@@ -1,0 +1,28 @@
+<local:AppWindow x:Class="AudioHQ.App.MessageWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:AudioHQ.App"
+        Width="{StaticResource Message.Width}" SizeToContent="Height" ResizeMode="NoResize">
+    <DockPanel Margin="{StaticResource Inset.Dialog}">
+        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right"
+                    Margin="{StaticResource Gap.TopXl}">
+            <Button x:Name="CancelButton" Content="Cancel" Style="{StaticResource DarkButton}" IsCancel="True"
+                    MinWidth="{StaticResource Message.ButtonMinWidth}" Margin="{StaticResource Gap.RightS}" />
+            <Button x:Name="ConfirmButton" Style="{StaticResource DarkButtonAccent}" Click="Confirm_Click"
+                    Padding="{StaticResource Inset.Button}"
+                    MinWidth="{StaticResource Message.ButtonMinWidth}" Margin="{StaticResource Gap.RightS}" />
+        </StackPanel>
+        <Grid DockPanel.Dock="Left" VerticalAlignment="Top" Margin="{StaticResource Gap.RightM}"
+              Width="{StaticResource Message.IconSize}" Height="{StaticResource Message.IconSize}">
+            <Ellipse x:Name="IconDisc" />
+            <TextBlock x:Name="IconSign" HorizontalAlignment="Center" VerticalAlignment="Center" FontWeight="Bold"
+                       FontSize="{StaticResource FontSize.WindowTitle}" Foreground="{StaticResource Brush.OnAccent}" />
+        </Grid>
+        <ScrollViewer Style="{StaticResource DialogScrollViewer}">
+            <!-- One line of text sits level with the icon; more of them start at its top. -->
+            <Grid MinHeight="{StaticResource Message.IconSize}">
+                <TextBlock x:Name="Body" Style="{StaticResource DialogBody}" TextWrapping="Wrap" VerticalAlignment="Center" />
+            </Grid>
+        </ScrollViewer>
+    </DockPanel>
+</local:AppWindow>

@@ -42,6 +42,16 @@
     <sys:Double x:Key="Scenes.MinWidth">440</sys:Double>
     <sys:Double x:Key="Dialog.MinHeight">240</sys:Double>
     <sys:Double x:Key="Dialog.ScreenGap">24</sys:Double>
+    <sys:Double x:Key="Message.Width">380</sys:Double>
+    <sys:Double x:Key="Message.IconSize">28</sys:Double>
+    <sys:Double x:Key="Message.ButtonMinWidth">84</sys:Double>
+    <!-- Menus and tooltips. The submenu offsets put its first row level with the row that opened
+         it: up by one popup inset and its edge, right past the parent's own inset and edge. -->
+    <sys:Double x:Key="Popup.ToolTipMaxWidth">320</sys:Double>
+    <sys:Double x:Key="Popup.MenuMinWidth">140</sys:Double>
+    <sys:Double x:Key="Popup.MenuMaxWidth">420</sys:Double>
+    <sys:Double x:Key="Popup.SubmenuOffsetX">7</sys:Double>
+    <sys:Double x:Key="Popup.SubmenuOffsetY">-5</sys:Double>
     <!-- Shared control sizes: every dialog button, input, combo and check-box row is one
          height, so controls placed side by side always share both edges. -->
     <sys:Double x:Key="Size.Control">28</sys:Double>
@@ -90,6 +100,15 @@
     <!-- Inside a text box, left and right of the text. -->
     <Thickness x:Key="Inset.Input">10,0</Thickness>
 
+    <!-- Around the rows of a dropdown or menu, inside one row, and inside a tooltip. -->
+    <Thickness x:Key="Inset.Popup">4</Thickness>
+    <Thickness x:Key="Inset.PopupItem">8,5</Thickness>
+    <Thickness x:Key="Inset.ToolTip">10,6</Thickness>
+    <Thickness x:Key="Inset.Button">12,0</Thickness>
+    <!-- Drawn edges. -->
+    <Thickness x:Key="Edge.Popup">1</Thickness>
+    <Thickness x:Key="Edge.FocusRing">1.5</Thickness>
+
     <!-- Directional gaps: the spacing BETWEEN stacked things. -->
     <Thickness x:Key="Gap.BottomXs">0,0,0,3</Thickness>
     <Thickness x:Key="Gap.BottomS">0,0,0,6</Thickness>
@@ -112,6 +131,13 @@
     <Thickness x:Key="Gap.RightS">0,0,6,0</Thickness>
     <Thickness x:Key="Gap.RightM">0,0,12,0</Thickness>
 
+    <!-- A dropdown stays clear of the control that opened it. -->
+    <Thickness x:Key="Gap.Popup">0,2,0,0</Thickness>
+    <Thickness x:Key="Gap.MenuSeparator">4</Thickness>
+    <!-- Menu text to its shortcut or submenu arrow. -->
+    <Thickness x:Key="Gap.MenuEnd">24,0,0,0</Thickness>
+    <!-- The focus outline sits just outside the control. -->
+    <Thickness x:Key="Gap.FocusRing">-3</Thickness>
     <Thickness x:Key="Gap.Divider">0,9,0,9</Thickness>
     <Thickness x:Key="Gap.HeaderDivider">8,0,6,0</Thickness>
     <Thickness x:Key="Gap.HeaderButton">2,0,0,0</Thickness>

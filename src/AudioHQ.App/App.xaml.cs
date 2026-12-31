@@ -48,8 +48,7 @@ namespace AudioHQ.App
             DispatcherUnhandledException += (_, args) =>
             {
                 Log.Write($"UNHANDLED: {args.Exception}");
-                MessageBox.Show(args.Exception.Message, "AudioHQ - unexpected error",
-                    MessageBoxButton.OK, MessageBoxImage.Error);
+                MessageWindow.ShowError("Unexpected error", args.Exception.Message);
                 args.Handled = true;
             };
 
@@ -74,8 +73,7 @@ namespace AudioHQ.App
             {
                 Log.Write($"Startup failed: {ex}");
                 if (!PortableInstaller.IsRestart(e.Args))
-                    MessageBox.Show($"Failed to start AudioHQ:\n{ex.Message}", "AudioHQ",
-                        MessageBoxButton.OK, MessageBoxImage.Error);
+                    MessageWindow.ShowError("Could not start", $"AudioHQ failed to start:\n{ex.Message}");
                 Shutdown(1);
             }
         }

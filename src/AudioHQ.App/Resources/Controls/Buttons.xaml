@@ -14,15 +14,17 @@
         <Setter Property="Foreground" Value="{StaticResource Brush.TextPrimary}" />
         <Setter Property="Background" Value="{StaticResource Brush.Control}" />
         <Setter Property="Height" Value="{StaticResource Size.Control}" />
+        <Setter Property="Padding" Value="0" />
         <Setter Property="FontSize" Value="{StaticResource FontSize.BodyStrong}" />
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
                     <Border x:Name="Bg" Background="{TemplateBinding Background}" CornerRadius="{StaticResource Radius.Md}"
                             BorderBrush="{StaticResource Brush.BorderAccent}" BorderThickness="1">
-                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="{TemplateBinding Padding}" />
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
@@ -95,6 +97,7 @@
         <Setter Property="FontSize" Value="{StaticResource FontSize.BodyStrong}" />
         <Setter Property="FontWeight" Value="Bold" />
         <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
         <Setter Property="Padding" Value="0" />
         <Setter Property="Template">
             <Setter.Value>
@@ -117,6 +120,7 @@
          on both the grey (EQ off) and the blue (EQ on) pill. -->
     <Style x:Key="PillGearButton" TargetType="Button">
         <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="Template">
             <Setter.Value>
@@ -143,6 +147,7 @@
          pinned state is read from the row's IsPinned via a data trigger). -->
     <Style x:Key="PinButton" TargetType="Button">
         <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="Width" Value="22" />
         <Setter Property="Height" Value="22" />

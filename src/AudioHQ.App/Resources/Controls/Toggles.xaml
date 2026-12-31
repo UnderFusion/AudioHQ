@@ -37,6 +37,7 @@
         <Setter Property="Template" Value="{StaticResource PillToggleTemplate}" />
         <Setter Property="Margin" Value="{StaticResource Gap.TopXs}" />
         <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
     </Style>
 
     <!-- Master mute pill: green "ON" while playing, red "MUTED" when the master is muted. -->
@@ -60,6 +61,7 @@
         <Setter Property="Template" Value="{StaticResource MuteToggleTemplate}" />
         <Setter Property="Margin" Value="{StaticResource Gap.TopXs}" />
         <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
     </Style>
 
     <!-- EQ pill: a toggle (click switches the EQ on/off) that lights up blue while it is on. -->
@@ -85,11 +87,13 @@
     <Style x:Key="EqPillToggle" TargetType="ToggleButton">
         <Setter Property="Template" Value="{StaticResource EqPillToggleTemplate}" />
         <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
     </Style>
 
     <!-- Per-app mute: a speaker glyph that turns into a red muted-speaker when checked. -->
     <Style x:Key="MuteIconToggle" TargetType="ToggleButton">
         <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="Width" Value="22" />
         <Setter Property="Height" Value="22" />

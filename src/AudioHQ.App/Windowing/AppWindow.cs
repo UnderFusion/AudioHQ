@@ -1,5 +1,7 @@
 using System;
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Interop;
 
@@ -97,6 +99,23 @@ public class AppWindow : Window
         base.OnStateChanged(e);
     }
 
+    private void OpenHeaderMenu()
+    {
+        var menu = AppMenu.Create();
+        menu.Placement = PlacementMode.MousePoint;
+        if (IsPrimary)
+        {
+            menu.AddRow("Minimize", () => SystemCommands.MinimizeWindow(this));
+            if (WindowState == WindowState.Maximized)
+                menu.AddRow("Exit full screen", () => SystemCommands.RestoreWindow(this));
+            else
+                menu.AddRow("Full screen", () => SystemCommands.MaximizeWindow(this));
+            menu.Items.Add(new Separator());
+        }
+        menu.AddRow("Close", Close);
+        menu.IsOpen = true;
+    }
+
     private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
         switch (msg)
@@ -109,6 +128,11 @@ public class AppWindow : Window
             case WindowInterop.WmNcLButtonDown when wParam == WindowInterop.HtCaption:
             case WindowInterop.WmMoving:
                 Mouse.SetCursor(AppCursors.Grabbing);
+                break;
+            // Our own menu instead of the white Windows one. Alt+Space still opens that one.
+            case WindowInterop.WmNcRButtonUp when wParam == WindowInterop.HtCaption:
+                OpenHeaderMenu();
+                handled = true;
                 break;
             // Maximizing. Automatic width would shrink the window straight back to its content, and
             // StateChanged comes after that. The main window turns it on again when restored.

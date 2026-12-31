@@ -116,7 +116,7 @@
                                    Margin="0,16,0,0"
                                    MouseLeftButtonDown="Name_MouseLeftButtonDown">
                             <TextBlock.ToolTip>
-                                <TextBlock>
+                                <TextBlock TextWrapping="Wrap">
                                     <Run Text="{Binding Name, Mode=OneWay}" />
                                     <LineBreak />
                                     <Run Text="Double-click to rename" />
@@ -270,7 +270,7 @@
                     <ScrollViewer Grid.Row="1" Style="{StaticResource AppScrollViewer}"
                                   VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                         <Grid>
-                            <ItemsControl x:Name="AppMixerItems" ItemsSource="{Binding Apps}"
+                            <ItemsControl x:Name="AppMixerItems" Focusable="False" ItemsSource="{Binding Apps}"
                                           ItemTemplate="{StaticResource AppMixerRowTemplate}">
                                 <ItemsControl.ItemsPanel>
                                     <ItemsPanelTemplate>
@@ -350,7 +350,7 @@
             <!-- Output strips: scroll sideways when they do not fit the row. -->
             <ScrollViewer x:Name="StripScroller" Grid.Column="1" HorizontalScrollBarVisibility="Auto"
                           VerticalScrollBarVisibility="Disabled" Focusable="False">
-                <ItemsControl x:Name="StripItems" ItemsSource="{Binding Channels}" ItemTemplate="{StaticResource ChannelStripTemplate}">
+                <ItemsControl x:Name="StripItems" Focusable="False" ItemsSource="{Binding Channels}" ItemTemplate="{StaticResource ChannelStripTemplate}">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
                             <StackPanel Orientation="Horizontal" />

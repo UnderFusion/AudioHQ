@@ -51,6 +51,7 @@ src/
       HeaderTheme.cs         switches between the seamless and the raised header
       MixerWindowSizer.cs    main-window size rules, strip width and saved size
       MixerZoom.cs           enlarges and centres the mixer in a maximized window
+      MessageWindow.xaml(.cs) error messages and yes/no questions, replaces MessageBox
       AppCursors.cs          open and closed hand cursors
       WindowInterop.cs       Win32 messages, frame colours and window style bits
     MixerSettings.cs         persisted settings model (channels, source, window, presets)
@@ -73,7 +74,9 @@ src/
         Buttons.xaml         dark dialog buttons + glyph buttons (icon/gear/pin)
         Toggles.xaml         ON/MUTE/EQ pills, app mute glyph, tray-focus dot
         Sliders.xaml         vertical fader template (strips, EQ), scale label, app-mixer fader
-        ScrollBars.xaml      ONE scrollbar template (base + named/global variants)
+        ScrollBars.xaml      slim scrollbar, both directions (base + named/global variants)
+        Focus.xaml           keyboard focus outline
+        Popups.xaml          tooltips, context menus, the shared popup surface
         Inputs.xaml          text boxes, rename box, check box, radio button, combo box
         Windows.xaml         window frame, header buttons, header icons and the drawn logo
       Cursors/               grab.cur and grabbing.cur from Mocu (CC0), 32 to 96 px
@@ -132,6 +135,8 @@ src/
       PortableInstaller.cs   process handoff, replacement, startup check and rollback
     AppMixerWindow.cs        host window used while the app mixer is detached
     SingleInstance.cs        one copy per session, later launches show the first
+    AppMenu.cs               builds context menus in the app's style
+    TrayMenu.cs              the tray icon's right-click menu
     TrayController.cs        tray icon, minimise-to-tray and close-to-tray behavior
     StartupRegistration.cs   "Run with Windows" HKCU Run entry (per-user, best-effort)
     EqPresetStore.cs         app-wide named EQ presets (saved in settings.json)

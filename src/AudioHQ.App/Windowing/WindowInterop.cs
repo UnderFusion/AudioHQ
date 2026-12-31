@@ -11,6 +11,7 @@ internal static class WindowInterop
     public const int WmSetCursor = 0x0020;
     public const int WmWindowPosChanging = 0x0046;
     public const int WmNcLButtonDown = 0x00A1;
+    public const int WmNcRButtonUp = 0x00A5;
     public const int WmSizing = 0x0214;
     public const int WmMoving = 0x0216;
     public const int WmEnterSizeMove = 0x0231;
@@ -45,6 +46,10 @@ internal static class WindowInterop
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static extern bool IsZoomed(IntPtr hwnd);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool SetForegroundWindow(IntPtr hwnd);
 
     [DllImport("user32.dll")]
     private static extern int GetWindowLong(IntPtr hwnd, int index);

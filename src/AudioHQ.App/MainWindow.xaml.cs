@@ -269,26 +269,20 @@ public partial class MainWindow : AppWindow
         if (_viewModel is null || sender is not Button button) return;
 
         var devices = _viewModel.GetAvailableDevices();
-        var menu = new ContextMenu { PlacementTarget = button, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+        var menu = AppMenu.Create();
+        menu.PlacementTarget = button;
+        menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
 
-        if (devices.Count == 0)
+        if (devices.Count == 0) menu.AddRow("No more devices available", null);
+        foreach (var device in devices)
         {
-            menu.Items.Add(new MenuItem { Header = "No more devices available", IsEnabled = false });
-        }
-        else
-        {
-            foreach (var device in devices)
+            var id = device.ID;
+            menu.AddRow(device.FriendlyName, () =>
             {
-                var id = device.ID;
-                var item = new MenuItem { Header = device.FriendlyName };
-                item.Click += (_, _) =>
-                {
-                    // A device menu may stay open across an unplug or a source switch.
-                    var current = _viewModel.GetAvailableDevices().FirstOrDefault(d => d.ID == id);
-                    if (current is not null) _viewModel.AddChannel(current);
-                };
-                menu.Items.Add(item);
-            }
+                // A device menu may stay open across an unplug or a source switch.
+                var current = _viewModel.GetAvailableDevices().FirstOrDefault(d => d.ID == id);
+                if (current is not null) _viewModel.AddChannel(current);
+            });
         }
 
         menu.IsOpen = true;
