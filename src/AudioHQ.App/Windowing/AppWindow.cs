@@ -38,6 +38,10 @@ public class AppWindow : Window
         CommandBindings.Add(new CommandBinding(SystemCommands.CloseWindowCommand, (_, _) => Close()));
         CommandBindings.Add(new CommandBinding(SystemCommands.MinimizeWindowCommand,
             (_, _) => SystemCommands.MinimizeWindow(this)));
+        CommandBindings.Add(new CommandBinding(SystemCommands.MaximizeWindowCommand,
+            (_, _) => SystemCommands.MaximizeWindow(this)));
+        CommandBindings.Add(new CommandBinding(SystemCommands.RestoreWindowCommand,
+            (_, _) => SystemCommands.RestoreWindow(this)));
     }
 
     public string? HeaderTitle
@@ -53,7 +57,7 @@ public class AppWindow : Window
         set => SetValue(HeaderSubtitleProperty, value);
     }
 
-    /// <summary>The window's own buttons, left of minimize and close.</summary>
+    /// <summary>The window's own buttons, left of the window buttons.</summary>
     public object? HeaderActions
     {
         get => GetValue(HeaderActionsProperty);
@@ -105,6 +109,11 @@ public class AppWindow : Window
             case WindowInterop.WmNcLButtonDown when wParam == WindowInterop.HtCaption:
             case WindowInterop.WmMoving:
                 Mouse.SetCursor(AppCursors.Grabbing);
+                break;
+            // Maximizing. Automatic width would shrink the window straight back to its content, and
+            // StateChanged comes after that. The main window turns it on again when restored.
+            case WindowInterop.WmWindowPosChanging when SizeToContent != SizeToContent.Manual && WindowInterop.IsZoomed(hwnd):
+                SizeToContent = SizeToContent.Manual;
                 break;
             case WindowInterop.WmEnterSizeMove:
                 _sizing = false;

@@ -25,6 +25,11 @@ public static class WindowPlacement
     public static void BesideOwner(Window window)
     {
         if (window.Owner is not { } owner) return;
+        if (owner.WindowState == WindowState.Maximized)
+        {
+            InsideMaximizedOwner(window, owner);
+            return;
+        }
         var area = SystemParameters.WorkArea;
 
         double right = owner.Left + owner.ActualWidth + ChildWindowGap;
@@ -37,6 +42,17 @@ public static class WindowPlacement
         }
 
         window.Top = Math.Min(Math.Max(area.Top, owner.Top), Math.Max(area.Top, area.Bottom - window.ActualHeight));
+    }
+
+    // There is no room beside a full-screen owner, and its Left/Top still describe the normal
+    // window: use the top right corner of the screen it really covers.
+    private static void InsideMaximizedOwner(Window window, Window owner)
+    {
+        if (PresentationSource.FromVisual(owner)?.CompositionTarget is not { } target) return;
+        var corner = target.TransformFromDevice.Transform(owner.PointToScreen(new Point(owner.ActualWidth, 0)));
+        double gap = ThemeResources.Size("SpacingL");
+        window.Left = corner.X - window.ActualWidth - gap;
+        window.Top = corner.Y + ThemeResources.Size("Header.Height") + gap;
     }
 
     /// <summary>

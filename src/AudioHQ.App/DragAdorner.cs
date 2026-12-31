@@ -51,8 +51,9 @@ internal sealed class DragAdorner : Adorner
     public override GeneralTransform GetDesiredTransform(GeneralTransform transform)
     {
         var group = new GeneralTransformGroup();
-        group.Children.Add(base.GetDesiredTransform(transform));
+        // The position is in the panel's own units, so it goes under the panel's zoom.
         group.Children.Add(new TranslateTransform(_x, _y));
+        group.Children.Add(base.GetDesiredTransform(transform));
         return group;
     }
 }

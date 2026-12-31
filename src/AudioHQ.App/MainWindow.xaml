@@ -216,7 +216,9 @@
             </Button>
         </StackPanel>
     </local:AppWindow.HeaderActions>
-    <DockPanel>
+    <!-- Stage is the space there is; MixerZoom enlarges and centres Board in it when maximized. -->
+    <Grid x:Name="Stage">
+    <DockPanel x:Name="Board">
         <!-- LEFT: collapsible per-app volume mixer, slid in/out with the chevron rail.
              Bound to its own AppMixerViewModel (DataContext set in code-behind). -->
         <DockPanel x:Name="AppMixerRegion" DockPanel.Dock="Left"
@@ -367,4 +369,5 @@
         </Grid>
         </DockPanel>
     </DockPanel>
+    </Grid>
 </local:AppWindow>

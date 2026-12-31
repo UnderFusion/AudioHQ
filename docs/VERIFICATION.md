@@ -40,6 +40,7 @@ versions with any failure. Inspect `audiohq.log` beside the executable.
 | Mirror stereo to 5.1 or mono, and surround to stereo | Sound plays from the expected speakers without a format error. |
 | Drag an EQ knob and switch windows | Losing mouse capture ends the drag. |
 | Drag each window by its header, then by every edge | An open hand shows over the header and closes while moving. Edges resize, header buttons still click, and the main window comes back at the same size after a restart. |
+| Full screen from the header button, a double-click and Win+Up, with the app list open and closed | The mixer is enlarged and centred, drags follow the mouse, and the window returns to its old size. Hiding to the tray and back keeps it full screen. |
 | Switch the header look with every window open | All of them change at once and the faders keep their height. |
 | Enable close-to-tray, detach the mixer and restore | The previously visible windows return together. Exit ends the process. |
 

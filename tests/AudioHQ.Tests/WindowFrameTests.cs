@@ -37,6 +37,14 @@ public class WindowFrameTests
         Assert.Equal(expected, MixerWindowSizer.StripWidth(area, outputs, addCard: 58, gap: 6, min: 118, max: 200));
 
     [Theory]
+    [InlineData(1920, 990, 860, 1.65)]  // 1080p: as tall as the height allows
+    [InlineData(1000, 990, 860, 1.163)] // many strips: the width decides
+    [InlineData(900, 990, 1800, 1)]     // never smaller than the normal window
+    [InlineData(3840, 2110, 860, 2.5)]  // capped
+    public void FullScreenEnlargesTheMixer(double width, double height, double minWidth, double expected) =>
+        Assert.Equal(expected, MixerZoom.Zoom(new System.Windows.Size(width, height), 600, minWidth, 2.5), 3);
+
+    [Theory]
     [InlineData(700.0, 700.0)]
     [InlineData(double.NaN, null)]
     [InlineData(-5.0, null)]

@@ -9,6 +9,7 @@ namespace AudioHQ.App;
 internal static class WindowInterop
 {
     public const int WmSetCursor = 0x0020;
+    public const int WmWindowPosChanging = 0x0046;
     public const int WmNcLButtonDown = 0x00A1;
     public const int WmSizing = 0x0214;
     public const int WmMoving = 0x0216;
@@ -39,6 +40,11 @@ internal static class WindowInterop
     /// <summary>The frame thickness Windows adds on top of the resize border, in WPF units.</summary>
     public static double PaddedBorder(HwndSource source) =>
         GetSystemMetrics(SmCxPaddedBorder) / (source.CompositionTarget?.TransformToDevice.M11 ?? 1);
+
+    /// <summary>The window is maximized, also while Windows is still resizing it.</summary>
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool IsZoomed(IntPtr hwnd);
 
     [DllImport("user32.dll")]
     private static extern int GetWindowLong(IntPtr hwnd, int index);

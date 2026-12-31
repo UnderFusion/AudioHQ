@@ -320,6 +320,10 @@ advance that count. Actual device loss bypasses this stabilization period.
   `Strip.MinWidth` and `Strip.MaxWidth`, and scroll below that. Dragging only the bottom edge
   keeps the automatic width. The app-mixer panel always adds its own width, which is why the
   saved width leaves it out. Faders take whatever height is left.
+- **Full screen.** A maximized window enlarges the mixer instead of stretching it: `MixerZoom`
+  sets a layout scale on `Board` so it looks `Main.FullViewHeight` tall (less when many strips
+  need the width) and limits its width, which keeps panel and strips centred together. Code that
+  mixes screen and element coordinates must go through `PointFromScreen` or `GetPosition`.
 - `MixerViewModel` (root, `DataContext` of `MainWindow`):
   - `Sources` - all active render devices; picking one delegates to
     `MixerSourceRecoveryViewModel`, which restarts capture and updates channel

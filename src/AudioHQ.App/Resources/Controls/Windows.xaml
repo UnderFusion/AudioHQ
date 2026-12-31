@@ -8,6 +8,8 @@
 
     <!-- Stroked glyphs: a 10 px box for the window buttons, 16 x 14 px for docking. -->
     <Geometry x:Key="Icon.Minimize">M1,5 H9</Geometry>
+    <Geometry x:Key="Icon.Maximize">M2,1 H8 A1,1 0 0 1 9,2 V8 A1,1 0 0 1 8,9 H2 A1,1 0 0 1 1,8 V2 A1,1 0 0 1 2,1 Z</Geometry>
+    <Geometry x:Key="Icon.Restore">M2,3 H6 A1,1 0 0 1 7,4 V8 A1,1 0 0 1 6,9 H2 A1,1 0 0 1 1,8 V4 A1,1 0 0 1 2,3 Z M3.5,1 H8 A1,1 0 0 1 9,2 V6.5</Geometry>
     <Geometry x:Key="Icon.Close">M1,1 L9,9 M9,1 L1,9</Geometry>
     <Geometry x:Key="Icon.DetachMixer">M2,1 H14 A1,1 0 0 1 15,2 V12 A1,1 0 0 1 14,13 H2 A1,1 0 0 1 1,12 V2 A1,1 0 0 1 2,1 Z M5,1 V13 M11,4 L8,7 L11,10</Geometry>
     <Geometry x:Key="Icon.AttachMixer">M2,1 H14 A1,1 0 0 1 15,2 V12 A1,1 0 0 1 14,13 H2 A1,1 0 0 1 1,12 V2 A1,1 0 0 1 2,1 Z M5,1 V13 M8,4 L11,7 L8,10</Geometry>
@@ -108,12 +110,18 @@
                                            Width="{StaticResource Header.LogoSize}" Height="{StaticResource Header.LogoSize}" />
                                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                                         <ContentPresenter ContentSource="HeaderActions" />
-                                        <StackPanel x:Name="Minimize" Orientation="Horizontal" Visibility="Collapsed">
+                                        <StackPanel x:Name="SizeButtons" Orientation="Horizontal" Visibility="Collapsed">
                                             <Border Width="{StaticResource Size.Hairline}" Height="{StaticResource Size.CheckMark}"
                                                     Margin="{StaticResource Gap.HeaderDivider}" Background="{DynamicResource Brush.HeaderDivider}" />
                                             <Button Style="{StaticResource HeaderButton}" Command="{x:Static SystemCommands.MinimizeWindowCommand}"
                                                     ToolTip="Minimize" AutomationProperties.Name="Minimize">
                                                 <Path Style="{StaticResource HeaderGlyph}" Data="{StaticResource Icon.Minimize}"
+                                                      Width="{StaticResource Size.GlyphWindow}" Height="{StaticResource Size.GlyphWindow}" />
+                                            </Button>
+                                            <Button x:Name="Maximize" Style="{StaticResource HeaderButton}"
+                                                    Command="{x:Static SystemCommands.MaximizeWindowCommand}"
+                                                    ToolTip="Full screen" AutomationProperties.Name="Full screen">
+                                                <Path x:Name="MaximizeGlyph" Style="{StaticResource HeaderGlyph}" Data="{StaticResource Icon.Maximize}"
                                                       Width="{StaticResource Size.GlyphWindow}" Height="{StaticResource Size.GlyphWindow}" />
                                             </Button>
                                         </StackPanel>
@@ -140,9 +148,15 @@
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsPrimary" Value="True">
-                            <Setter TargetName="Minimize" Property="Visibility" Value="Visible" />
+                            <Setter TargetName="SizeButtons" Property="Visibility" Value="Visible" />
                             <Setter TargetName="Title" Property="FontSize" Value="{StaticResource FontSize.WindowTitle}" />
                             <Setter TargetName="Title" Property="FontWeight" Value="Bold" />
+                        </Trigger>
+                        <Trigger Property="WindowState" Value="Maximized">
+                            <Setter TargetName="Maximize" Property="Command" Value="{x:Static SystemCommands.RestoreWindowCommand}" />
+                            <Setter TargetName="Maximize" Property="ToolTip" Value="Exit full screen" />
+                            <Setter TargetName="Maximize" Property="AutomationProperties.Name" Value="Exit full screen" />
+                            <Setter TargetName="MaximizeGlyph" Property="Data" Value="{StaticResource Icon.Restore}" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>

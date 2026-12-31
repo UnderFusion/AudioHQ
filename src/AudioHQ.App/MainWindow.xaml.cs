@@ -19,6 +19,7 @@ public partial class MainWindow : AppWindow
     private AppRowDragController? _appRowDrag;
     private AppMixerDockController? _appMixerDock;
     private MixerWindowSizer? _sizer;
+    private MixerZoom? _zoom;
 
     public static readonly DependencyProperty StripWidthProperty = DependencyProperty.Register(
         nameof(StripWidth), typeof(double), typeof(MainWindow), new PropertyMetadata(double.NaN));
@@ -47,7 +48,12 @@ public partial class MainWindow : AppWindow
             DataContext = _viewModel;
             _sizer = new MixerWindowSizer(this, _viewModel.Settings);
             HeaderTheme.Changed += _sizer.HeaderChanged;
-            _viewModel.Channels.CollectionChanged += (_, _) => _sizer.UpdateStrips();
+            _zoom = new MixerZoom(this);
+            _viewModel.Channels.CollectionChanged += (_, _) =>
+            {
+                _zoom.Update();
+                _sizer.UpdateStrips();
+            };
             RestoreWindowPosition();
 
             // Per-app mixer lives in its own view model, bound to the left panel only.

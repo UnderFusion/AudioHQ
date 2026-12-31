@@ -29,6 +29,7 @@ public sealed class TrayController : IDisposable
     private readonly Icon _baseIcon;
     private Icon? _overlayIcon;
     private bool _exiting;
+    private WindowState _shownState;
     private List<Window> _visibleOwnedWindows = new();
     private Window? _activeWindowBeforeHide;
 
@@ -191,6 +192,7 @@ public sealed class TrayController : IDisposable
 
     private void OnStateChanged(object? sender, EventArgs e)
     {
+        if (_window.WindowState != WindowState.Minimized) _shownState = _window.WindowState;
         if (_window.WindowState == WindowState.Minimized && _minimizeToTray())
         {
             HideWindowSet();          // drop the full owned window set from the desktop
@@ -230,7 +232,7 @@ public sealed class TrayController : IDisposable
     public void Restore()
     {
         _window.Show();
-        _window.WindowState = WindowState.Normal;
+        _window.WindowState = _shownState; // normal or full screen, as it was before
         foreach (var owned in _visibleOwnedWindows.ToArray())
         {
             try

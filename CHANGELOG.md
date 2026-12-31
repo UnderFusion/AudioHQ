@@ -3,6 +3,17 @@
 All notable changes to AudioHQ. One entry per version bump
 (see the repository versioning conventions - patch bump on every edit batch).
 
+## 0.6.4 - 2026-12-31
+
+- Full screen shows the whole mixer enlarged and centred, instead of thin faders stretched over
+  the screen with the app list far away from them.
+- Going full screen works when the window was never resized by hand; it used to jump back to its
+  small size.
+- The main window has a full-screen button in its header, next to minimize.
+- The hand cursors are a quarter smaller, about the size of the Windows arrow.
+- Opening the window from the tray keeps it full screen if it was, and Options, Scenes and the
+  EQ editor open on the same screen as a full-screen mixer.
+
 ## 0.6.3 - 2026-12-31
 
 - New open and closed hand cursors, taken from the Mocu cursor theme (CC0).

@@ -50,6 +50,7 @@ src/
       DialogWindow.cs        base of Options, Scenes and EQ: starting size and placement
       HeaderTheme.cs         switches between the seamless and the raised header
       MixerWindowSizer.cs    main-window size rules, strip width and saved size
+      MixerZoom.cs           enlarges and centres the mixer in a maximized window
       AppCursors.cs          open and closed hand cursors
       WindowInterop.cs       Win32 messages, frame colours and window style bits
     MixerSettings.cs         persisted settings model (channels, source, window, presets)
