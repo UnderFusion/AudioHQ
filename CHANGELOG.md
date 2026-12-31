@@ -3,6 +3,12 @@
 All notable changes to AudioHQ. One entry per version bump
 (see the repository versioning conventions - patch bump on every edit batch).
 
+## 0.6.6 - 2026-12-31
+
+- Public release of everything since 0.5.39. No changes to the app itself since 0.6.5.
+- New GitHub page: a feature overview and fresh pictures of the mixer with the app list, the
+  equalizer, scenes and full screen.
+
 ## 0.6.5 - 2026-12-31
 
 - Menus, tooltips and message boxes use the app's dark style instead of the Windows one: the
