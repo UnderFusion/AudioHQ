@@ -3,9 +3,16 @@
 All notable changes to AudioHQ. One entry per version bump
 (see the repository versioning conventions - patch bump on every edit batch).
 
+## 0.6.7 - 2026-12-31
+
+- Public release of everything since 0.5.39.
+- An output that runs out of audio now rebuilds its reserve and plays on after one clean pause.
+  The protection added in 0.5.40 never noticed the gap, so a jittery device could keep crackling.
+- Switching scenes mutes or stops an output before changing its level and EQ, so an output that
+  was muted can no longer be heard for a moment.
+
 ## 0.6.6 - 2026-12-31
 
-- Public release of everything since 0.5.39. No changes to the app itself since 0.6.5.
 - New GitHub page: a feature overview and fresh pictures of the mixer with the app list, the
   equalizer, scenes and full screen.
 

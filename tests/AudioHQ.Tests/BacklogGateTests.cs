@@ -14,6 +14,12 @@ public sealed class BacklogGateTests
         return gate;
     }
 
+    // One second of steady playback.
+    private static void Play(BacklogGate gate)
+    {
+        for (int i = 0; i < 100; i++) gate.Hold(0.02, Pull);
+    }
+
     [Fact]
     public void WaitsForACushionBeforeTheFirstSound()
     {
@@ -37,6 +43,7 @@ public sealed class BacklogGateTests
     {
         var notices = new List<string>();
         var gate = Create(notices);
+        Play(gate);
         for (int i = 0; i < 50; i++)
         {
             gate.NoteUnderrun();
@@ -48,9 +55,21 @@ public sealed class BacklogGateTests
     }
 
     [Fact]
+    public void AGapRightAfterTheStartDoesNotCostLatency()
+    {
+        var gate = Create();
+        while (gate.Hold(0.02, Pull)) { }
+        gate.NoteUnderrun();
+        Assert.True(gate.Hold(0, Pull));
+        gate.Hold(0.02, Pull);
+        Assert.Equal(0.015, gate.Target, 6);
+    }
+
+    [Fact]
     public void APausedSourceDoesNotCostLatency()
     {
         var gate = Create();
+        Play(gate);
         gate.NoteUnderrun();
         for (int i = 0; i < 100; i++) Assert.True(gate.Hold(0, Pull)); // one second of nothing
         gate.Hold(0.02, Pull);

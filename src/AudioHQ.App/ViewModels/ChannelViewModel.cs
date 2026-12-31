@@ -270,7 +270,7 @@ public sealed class ChannelViewModel : ViewModelBase
     public void SetPresent(bool present) => _lifecycle.SetPresent(present);
 
     /// <summary>
-    /// Apply a scene's snapshot of this strip: gain, mute and EQ, then the ON intent. The
+    /// Apply a scene's snapshot of this strip: gain, EQ and mute, then the ON intent. The
     /// delay is left alone, because it belongs to the hardware and not to the mix. The
     /// IsActive setter returns early when the live state already matches the value, so the
     /// intent is written straight to WantsActive and only a strip that is actually available
@@ -279,10 +279,14 @@ public sealed class ChannelViewModel : ViewModelBase
     public void ApplyMix(ChannelDefinition mix)
     {
         if (mix is null) return;
+        // The output keeps playing while this runs. One that ends up off or muted goes silent
+        // first, and one that was muted comes back only at its new level and curve.
+        if (!mix.Active) IsActive = false;
+        if (mix.Muted) IsMuted = true;
         Gain = mix.Gain;
-        IsMuted = mix.Muted;
         // Load is the preset path: it replaces the curve and pushes it onto the live output.
         _eq.Load(mix.Eq ?? new EqSettings());
+        IsMuted = mix.Muted;
         WantsActive = mix.Active;
 
         if (IsActive == mix.Active) return;

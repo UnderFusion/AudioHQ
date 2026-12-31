@@ -63,6 +63,9 @@ public sealed class OutputChannel : IDisposable
         _buffer = new BufferedWaveProvider(captureFormat)
         {
             DiscardOnBufferOverflow = true,
+            // Report an empty buffer instead of padding it with silence, or the backlog gate
+            // never learns about a gap. The resampler pads what reaches the player.
+            ReadFully = false,
             BufferDuration = TimeSpan.FromSeconds(EngineTunables.BufferSeconds),
         };
 

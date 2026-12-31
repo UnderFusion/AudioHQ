@@ -16,6 +16,7 @@ internal sealed class BacklogGate(int sampleRate, double maxGrowthSeconds, Actio
     private bool _starved;
     private long _silentFrames;
     private long _heldFrames;
+    private long _playedFrames;
 
     /// <summary>Backlog wanted right before a pull, in seconds.</summary>
     public double Target => _base + _growth;
@@ -31,7 +32,11 @@ internal sealed class BacklogGate(int sampleRate, double maxGrowthSeconds, Actio
     /// <summary>True while this pull should play silence and leave the backlog alone.</summary>
     public bool Hold(double fillSeconds, int frames)
     {
-        if (!_holding) return false;
+        if (!_holding)
+        {
+            _playedFrames += frames;
+            return false;
+        }
         if (fillSeconds <= 0)
         {
             _silentFrames += frames;
@@ -40,8 +45,10 @@ internal sealed class BacklogGate(int sampleRate, double maxGrowthSeconds, Actio
         if (_starved)
         {
             _starved = false;
-            // A long silence is just the source having nothing to play.
-            if (_silentFrames < EngineTunables.JitterGapSeconds * sampleRate) Grow();
+            // A long silence is just the source having nothing to play, and a gap right after
+            // the start is just the device filling its own queue.
+            if (_silentFrames < EngineTunables.JitterGapSeconds * sampleRate
+                && _playedFrames >= EngineTunables.JitterSettleSeconds * sampleRate) Grow();
         }
         // The amount alone is not enough: one large packet meets it at once, yet runs dry
         // exactly when the next one is due. Waiting out the margin moves that moment.

@@ -42,6 +42,9 @@ internal static class EngineTunables
     /// <summary>A gap shorter than this is jitter. A longer one means the source went quiet.</summary>
     public const double JitterGapSeconds = 0.25;
 
+    /// <summary>Gaps before an output has played this long say nothing about its jitter.</summary>
+    public const double JitterSettleSeconds = 0.5;
+
     /// <summary>
     /// When even the LOWEST backlog of a control window sits this far above the target, the
     /// surplus is skipped at once instead of drained over many seconds.

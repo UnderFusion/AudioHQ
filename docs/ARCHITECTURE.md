@@ -93,7 +93,9 @@ Key decisions:
   deliver large packets: they meet the amount at once but run dry when the next packet is
   due. When an output still runs dry, and data returns within 250 ms, the target grows by
   5 ms (at most 60) for as long as that output stays open. A longer gap is a source with
-  nothing to play and costs nothing.
+  nothing to play and costs nothing, and neither does a gap in the first 0.5 s of playback,
+  when the device is still filling its own queue. The capture buffer reports a short read
+  (`ReadFully = false`) so the gate can see the gap; the resampler pads the player's side.
 - **Drift compensation (`AdaptiveResampler`).** The capture clock and each output clock
   run independently. The resampler takes the minimum backlog of each 0.2 s window,
   smooths it, and steers the resample ratio (a P controller, capped at +/-0.5% -
@@ -418,8 +420,9 @@ delays. `SceneDefinition` stores the same `ChannelDefinition` snapshot the setti
   or deletes scenes. `ScenesWindow`, the tray submenu and the hotkeys all call it.
 - `SceneApplier` matches strips by endpoint ID, then by a unique device name. Strips the
   scene does not mention stay as they are. Strips that end up off or muted are handled
-  first, so nothing gets louder before something else gets quieter. An offline strip
-  only stores its intent and reconnects later.
+  first, so nothing gets louder before something else gets quieter. Within a strip,
+  stopping and muting come before the level and EQ, and unmuting after them. An offline
+  strip only stores its intent and reconnects later.
 - Editing a strip clears the active scene mark. Applying a scene does not count as an edit.
 - `GlobalHotkeys` registers combinations on a message-only window, so they work from the
   tray. A combination owned by another app is shown on its row and the scene stays usable.

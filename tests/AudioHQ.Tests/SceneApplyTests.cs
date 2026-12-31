@@ -145,6 +145,31 @@ public sealed class SceneApplyTests
         Assert.Contains("a", order);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ApplyMix_ChangesTheLevelOnlyWhileMuted(bool endsMuted)
+    {
+        using var engine = new MirrorEngine();
+        var strip = Strip(engine, "dev-1", "USB DAC");
+        strip.IsMuted = !endsMuted;
+        var mutedAtChange = new List<bool>();
+        strip.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is nameof(ChannelViewModel.Gain) or nameof(ChannelViewModel.EqEnabled))
+                mutedAtChange.Add(strip.IsMuted);
+        };
+
+        strip.ApplyMix(new ChannelDefinition
+        {
+            DeviceId = "dev-1", Gain = 0.5, Muted = endsMuted, Active = true, Eq = new EqSettings { Enabled = true },
+        });
+
+        Assert.NotEmpty(mutedAtChange);
+        Assert.DoesNotContain(false, mutedAtChange);
+        Assert.Equal(endsMuted, strip.IsMuted);
+    }
+
     [Fact]
     public void ApplyMix_StoresTheOnIntent_ForAnOfflineStrip()
     {

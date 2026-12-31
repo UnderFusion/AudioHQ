@@ -78,6 +78,30 @@ public sealed class OutputChannelTests
     }
 
     [Fact]
+    public void RunningDryRebuildsTheCushionBeforePlayingAgain()
+    {
+        var output = new FakeEndpoint();
+        var format = WaveFormat.CreateIeeeFloatWaveFormat(48000, 2);
+        using var channel = new OutputChannel(output, format, 30);
+        void Capture(int ms)
+        {
+            var samples = Enumerable.Repeat(0.5f, 48 * ms * 2).ToArray();
+            var bytes = new byte[samples.Length * sizeof(float)];
+            Buffer.BlockCopy(samples, 0, bytes, 0, bytes.Length);
+            channel.Write(bytes, bytes.Length);
+        }
+
+        Capture(40);
+        Assert.Contains(Enumerable.Range(0, 3), _ => output.EventPlayer.PullPeak() > 0);
+        for (int i = 0; i < 10; i++) output.EventPlayer.PullPeak();
+
+        Capture(5);
+        Assert.Equal(0, output.EventPlayer.PullPeak()); // Too little to start on.
+        Capture(60);
+        Assert.Contains(Enumerable.Range(0, 5), _ => output.EventPlayer.PullPeak() > 0);
+    }
+
+    [Fact]
     public void PlayFailureDetachesAndReleasesClientEvenIfStopThrows()
     {
         using var engine = new MirrorEngine();

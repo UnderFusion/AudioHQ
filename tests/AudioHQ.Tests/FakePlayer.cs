@@ -33,6 +33,17 @@ internal sealed class FakePlayer : IWavePlayer
         return BitConverter.ToSingle(bytes);
     }
 
+    /// <summary>Loudest sample of a single 10 ms pull.</summary>
+    public float PullPeak()
+    {
+        byte[] bytes = new byte[480 * _pipeline!.WaveFormat.BlockAlign];
+        _pipeline.Read(bytes, 0, bytes.Length);
+        float peak = 0;
+        for (int i = 0; i < bytes.Length; i += sizeof(float))
+            peak = Math.Max(peak, Math.Abs(BitConverter.ToSingle(bytes, i)));
+        return peak;
+    }
+
     public void Play()
     {
         OnPlay?.Invoke();
