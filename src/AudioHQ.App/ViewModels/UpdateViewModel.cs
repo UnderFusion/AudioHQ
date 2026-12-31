@@ -90,9 +90,8 @@ public sealed class UpdateViewModel : ViewModelBase, IDisposable
     {
         if (!CanInstall || _available is not { } release || _lifetime.IsCancellationRequested) return;
         Show("Waiting for confirmation...", true);
-        if (MessageBox.Show($"Download AudioHQ v{release.Version} from GitHub and restart? " +
-            "Mirroring will pause during restart.", "Update AudioHQ", MessageBoxButton.YesNo,
-            MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
+        if (!MessageWindow.Confirm("Update AudioHQ", $"Download AudioHQ v{release.Version} from GitHub and restart? " +
+            "Mirroring will pause during restart.", "Download and restart"))
         {
             Show($"AudioHQ v{release.Version} is available.");
             return;

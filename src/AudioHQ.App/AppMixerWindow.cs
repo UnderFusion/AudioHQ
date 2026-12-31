@@ -2,28 +2,28 @@ using System;
 using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
-using System.Windows.Controls.Primitives;
-using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Shapes;
 using System.Windows.Threading;
 using AudioHQ.App.ViewModels;
 
 namespace AudioHQ.App;
 
-/// <summary>Native titled host used while the app mixer is detached from the main window.</summary>
-public sealed class AppMixerWindow : Window
+/// <summary>
+/// Host of the app mixer while it is detached from the main window. It is as tall as its rows, up
+/// to ten of them; the user can make it shorter, or wider for longer app names.
+/// </summary>
+public sealed class AppMixerWindow : AppWindow
 {
-    private const double MixerChromeHeight = 52;
     private const double LayoutRoundingAllowance = 2;
     private const int MaximumVisibleRows = 10;
     private const double FallbackRowHeight = 72;
-    private readonly Grid _host;
-    private readonly FrameworkElement _mixer;
     private readonly ItemsControl _items;
     private readonly AppMixerViewModel _viewModel;
+    private readonly double _minHeight = ThemeResources.Size("AppMixerDetachedMinHeight");
     private double _naturalHeight;
-    private bool _isAtNaturalHeight = true;
     private bool _wasUserResized;
     private bool _allowClose;
 
@@ -31,56 +31,24 @@ public sealed class AppMixerWindow : Window
         Window owner,
         FrameworkElement mixer,
         ItemsControl items,
-        AppMixerViewModel viewModel)
+        AppMixerViewModel viewModel,
+        Action attach)
     {
         Owner = owner;
-        _mixer = mixer;
         _items = items;
         _viewModel = viewModel;
         Title = "AudioHQ - Mixer";
+        HeaderTitle = "Mixer";
+        HeaderActions = AttachButton(attach);
         ShowInTaskbar = false;
-        ResizeMode = ResizeMode.NoResize;
-        Background = ThemeResources.Brush("Brush.Surface");
-        double mixerWidth = (double)owner.FindResource("AppMixerPanelWidth");
-        SizeToContent = SizeToContent.WidthAndHeight;
+        // Without a panel behind them the rows have to lift off the window themselves.
+        Resources["Brush.AppRow"] = ThemeResources.Brush("Brush.SurfaceRaised");
+        MinWidth = Width = ThemeResources.Size("AppMixerPanelWidth");
+        MaxWidth = ThemeResources.Size("AppMixerDetachedMaxWidth");
         MaxHeight = AvailableHeight();
-        UpdateMaximumHeight();
+        SizeToContent = SizeToContent.Height;
+        Content = mixer;
 
-        var thumbTemplate = new ControlTemplate(typeof(Thumb));
-        var thumbBackground = new FrameworkElementFactory(typeof(Border));
-        thumbBackground.SetValue(Border.BackgroundProperty, Brushes.Transparent);
-        thumbTemplate.VisualTree = thumbBackground;
-
-        var grip = new Thumb
-        {
-            Width = mixerWidth / 2,
-            Height = 20,
-            Cursor = Cursors.SizeNS,
-            VerticalAlignment = VerticalAlignment.Bottom,
-            HorizontalAlignment = HorizontalAlignment.Center,
-            Background = Brushes.Transparent,
-            Template = thumbTemplate,
-        };
-        grip.DragDelta += ResizeGrip_DragDelta;
-
-        var gripLine = new Border
-        {
-            Width = mixerWidth / 2,
-            Height = 2,
-            CornerRadius = new CornerRadius(1),
-            Background = ThemeResources.Brush("Brush.TextMuted"),
-            Opacity = 0.65,
-            VerticalAlignment = VerticalAlignment.Bottom,
-            HorizontalAlignment = HorizontalAlignment.Center,
-            Margin = new Thickness(0, 0, 0, 5),
-            IsHitTestVisible = false,
-        };
-
-        _host = new Grid();
-        _host.Children.Add(mixer);
-        _host.Children.Add(grip);
-        _host.Children.Add(gripLine);
-        Content = _host;
         Loaded += (_, _) =>
         {
             RecalculateNaturalHeight();
@@ -89,75 +57,69 @@ public sealed class AppMixerWindow : Window
         owner.LocationChanged += OwnerMoved;
         owner.SizeChanged += OwnerMoved;
         viewModel.Apps.CollectionChanged += Apps_CollectionChanged;
+        HeaderTheme.Changed += HeaderTheme_Changed;
     }
 
-    private void ResizeGrip_DragDelta(object sender, DragDeltaEventArgs e)
+    private static Button AttachButton(Action attach)
     {
-        if (_naturalHeight <= 0) RecalculateNaturalHeight();
-        SizeToContent = SizeToContent.Manual;
-        Height = Math.Clamp(ActualHeight + e.VerticalChange, 180, _naturalHeight);
-        _isAtNaturalHeight = Math.Abs(Height - _naturalHeight) < 0.5;
-        _wasUserResized = !_isAtNaturalHeight;
+        var button = new Button
+        {
+            Style = (Style)Application.Current.FindResource("HeaderButton"),
+            ToolTip = "Attach mixer",
+            Content = new Path
+            {
+                Style = (Style)Application.Current.FindResource("HeaderGlyph"),
+                Data = (Geometry)Application.Current.FindResource("Icon.AttachMixer"),
+            },
+        };
+        AutomationProperties.SetName(button, "Attach mixer");
+        button.Click += (_, _) => attach();
+        return button;
     }
 
-    private void Apps_CollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    protected override void OnUserResized(bool widthChanged, bool heightChanged)
     {
+        if (heightChanged) _wasUserResized = Height < _naturalHeight - 0.5;
+        if (widthChanged) WindowPlacement.LeftOfOwner(this);
+    }
+
+    private void Apps_CollectionChanged(object? sender, NotifyCollectionChangedEventArgs e) => RecalculateLater();
+
+    private void HeaderTheme_Changed(double delta) => RecalculateLater();
+
+    private void RecalculateLater() =>
         Dispatcher.BeginInvoke(RecalculateNaturalHeight, DispatcherPriority.Loaded);
-    }
 
     private void RecalculateNaturalHeight()
     {
-        double previousNaturalHeight = _naturalHeight;
         _items.UpdateLayout();
-        double measuredRowHeight = 0;
-        double rowWidth = _items.ActualWidth > 0 ? _items.ActualWidth : Width;
-        for (int i = 0; i < _items.Items.Count; i++)
-        {
-            if (_items.ItemContainerGenerator.ContainerFromIndex(i) is not FrameworkElement row) continue;
-            row.Measure(new Size(rowWidth, double.PositiveInfinity));
-            double renderedHeight = row.ActualHeight > 0 ? row.ActualHeight : row.DesiredSize.Height;
-            measuredRowHeight = Math.Max(measuredRowHeight, renderedHeight);
-        }
-
-        double rowHeight = measuredRowHeight > 0 ? measuredRowHeight : FallbackRowHeight;
-        int visibleRows = Math.Min(_viewModel.Apps.Count, MaximumVisibleRows);
-        double rowsHeight = rowHeight * visibleRows;
-        double nativeChromeHeight = Math.Max(0, ActualHeight - _host.ActualHeight);
-        double contentHeight = MixerChromeHeight + rowsHeight + LayoutRoundingAllowance + nativeChromeHeight;
+        // The list scrolls, so it always asks for its full height; all rows are equal.
+        int count = _viewModel.Apps.Count;
+        double rowsHeight = _items.DesiredSize.Height;
+        double rowHeight = count > 0 && rowsHeight > 0 ? rowsHeight / count : FallbackRowHeight;
+        int visibleRows = Math.Min(count, MaximumVisibleRows);
+        // Not ActualHeight - content: while opening, that still includes the native title bar.
+        double headerHeight = ThemeResources.Size("Header.Height") + HeaderTheme.Gap;
+        double contentHeight = headerHeight + rowHeight * visibleRows + LayoutRoundingAllowance
+                               + ThemeResources.Margin("AppMixerDetachedMargin").Bottom;
         _naturalHeight = Math.Min(Math.Max(100, contentHeight), AvailableHeight());
+        SizeToContent = SizeToContent.Manual;
+        MinHeight = Math.Min(_minHeight, _naturalHeight);
         MaxHeight = _naturalHeight;
 
-        if (!_wasUserResized || SizeToContent != SizeToContent.Manual || _isAtNaturalHeight || previousNaturalHeight <= 0)
-        {
-            Width = ActualWidth;
-            SizeToContent = SizeToContent.Manual;
-            Height = _naturalHeight;
-            _isAtNaturalHeight = true;
-        }
-        else if (Height > _naturalHeight)
-        {
-            Height = _naturalHeight;
-            _isAtNaturalHeight = true;
-        }
+        if (Height >= _naturalHeight) _wasUserResized = false;
+        if (!_wasUserResized) Height = _naturalHeight;
     }
 
     private void OwnerMoved(object? sender, EventArgs e)
     {
-        UpdateMaximumHeight();
+        if (_naturalHeight > 0) MaxHeight = Math.Min(_naturalHeight, AvailableHeight());
         WindowPlacement.LeftOfOwner(this);
     }
 
-    private void UpdateMaximumHeight()
-    {
-        if (_naturalHeight > 0) MaxHeight = Math.Min(_naturalHeight, AvailableHeight());
-    }
+    private double AvailableHeight() => Math.Max(_minHeight, SystemParameters.WorkArea.Bottom - Owner.Top);
 
-    private double AvailableHeight() => Math.Max(180, SystemParameters.WorkArea.Bottom - Owner.Top);
-
-    public void ReleaseMixer()
-    {
-        _host.Children.Remove(_mixer);
-    }
+    public void ReleaseMixer() => Content = null;
 
     public void ClosePermanently()
     {
@@ -185,6 +147,7 @@ public sealed class AppMixerWindow : Window
             owner.SizeChanged -= OwnerMoved;
         }
         _viewModel.Apps.CollectionChanged -= Apps_CollectionChanged;
+        HeaderTheme.Changed -= HeaderTheme_Changed;
         base.OnClosed(e);
     }
 }

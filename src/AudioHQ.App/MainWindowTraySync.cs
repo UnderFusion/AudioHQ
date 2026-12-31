@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Linq;
@@ -24,7 +25,9 @@ public sealed class MainWindowTraySync : IDisposable
         _tray = new TrayController(window,
             () => _viewModel.TrayOptions.MinimizeToTray,
             () => _viewModel.TrayOptions.CloseToTray,
-            ToggleFocusedChannel);
+            ToggleFocusedChannel,
+            TrayScenes,
+            name => _viewModel.Scenes.ApplyByName(name));
 
         _windowIconBase = WindowIconFactory.Build(dot: false);
         _windowIconDot = WindowIconFactory.Build(dot: true);
@@ -40,6 +43,9 @@ public sealed class MainWindowTraySync : IDisposable
     }
 
     public bool HandleClosing(CancelEventArgs e) => _tray.HandleClosing(e);
+
+    /// <summary>Restores the window through the same path as the tray icon's Show item.</summary>
+    public void Restore() => _tray.Restore();
 
     private void ViewModel_PropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
@@ -88,6 +94,13 @@ public sealed class MainWindowTraySync : IDisposable
         if (channel is null) return;
         channel.IsActive = !channel.IsActive;
     }
+
+    /// <summary>Snapshot of the saved scenes for the tray submenu, read fresh on every open.</summary>
+    private List<TraySceneItem> TrayScenes() =>
+        _viewModel.Scenes.Scenes
+            .Select(scene => new TraySceneItem(
+                scene.Name, scene.Hotkey, _viewModel.Scenes.IsActive(scene)))
+            .ToList();
 
     public void Dispose()
     {

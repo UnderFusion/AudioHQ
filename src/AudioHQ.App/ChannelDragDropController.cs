@@ -9,7 +9,24 @@ public static class ChannelDragDropController
     public static void StartDrag(object sender, MouseButtonEventArgs e)
     {
         if (sender is not FrameworkElement fe || fe.DataContext is not ChannelViewModel channel) return;
-        DragDrop.DoDragDrop(fe, channel, DragDropEffects.Move);
+        DragDrop.AddGiveFeedbackHandler(fe, ShowGrabbing);
+        try
+        {
+            DragDrop.DoDragDrop(fe, channel, DragDropEffects.Move);
+        }
+        finally
+        {
+            DragDrop.RemoveGiveFeedbackHandler(fe, ShowGrabbing);
+        }
+        e.Handled = true;
+    }
+
+    // The closed hand while the strip can be dropped; Windows' own "no" sign where it cannot.
+    private static void ShowGrabbing(object sender, GiveFeedbackEventArgs e)
+    {
+        bool canDrop = e.Effects.HasFlag(DragDropEffects.Move);
+        e.UseDefaultCursors = !canDrop;
+        if (canDrop) Mouse.SetCursor(AppCursors.Grabbing);
         e.Handled = true;
     }
 

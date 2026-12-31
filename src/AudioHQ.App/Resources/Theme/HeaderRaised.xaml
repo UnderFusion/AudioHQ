@@ -1,0 +1,14 @@
+<!--
+    Window header, look B: a lighter bar with a gap below it. Same keys as HeaderSeamless.xaml.
+    HeaderTheme merges it at run time, on top of the palette it reads.
+-->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:po="http://schemas.microsoft.com/winfx/2006/xaml/presentation/options">
+
+    <SolidColorBrush x:Key="Brush.HeaderSurface" po:Freeze="True" Color="{StaticResource Color.Card}" />
+    <SolidColorBrush x:Key="Brush.HeaderHover" po:Freeze="True" Color="{StaticResource Color.ScrollTrack}" />
+    <SolidColorBrush x:Key="Brush.HeaderDivider" po:Freeze="True" Color="{StaticResource Color.ScrollTrack}" />
+    <Thickness x:Key="Gap.HeaderContent">0,0,0,12</Thickness>
+
+</ResourceDictionary>

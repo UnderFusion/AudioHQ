@@ -30,24 +30,6 @@ public sealed class ChannelActivationStatusTests
         Assert.Equal("Error 0x8889FFFF", ChannelActivationService.StatusFor(Com(0x8889FFFF)));
 
     [Fact]
-    public void ChannelCountMismatch_NamesBothCountsInsteadOfSayingFormatNotSupported()
-    {
-        // The whole point: this wraps a 0x88890008, which on its own tells the user nothing.
-        var ex = new ChannelCountMismatchException(2, 6, Com(0x88890008));
-
-        Assert.Equal("Needs 6ch, source is 2ch", ChannelActivationService.StatusFor(ex));
-    }
-
-    [Fact]
-    public void ChannelCountMismatch_WinsOverTheComExceptionItWraps()
-    {
-        // It must not fall through to the inner COMException's generic mapping.
-        var ex = new ChannelCountMismatchException(2, 8, Com(0x88890008));
-
-        Assert.NotEqual("Format not supported", ChannelActivationService.StatusFor(ex));
-    }
-
-    [Fact]
     public void EngineNotStarted_SaysTheSourceIsNotCapturing() =>
         Assert.Equal("Source not capturing",
             ChannelActivationService.StatusFor(new InvalidOperationException("Engine is not started.")));

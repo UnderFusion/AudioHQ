@@ -10,7 +10,7 @@ using AudioHQ.Core;
 
 namespace AudioHQ.App;
 
-public partial class MainWindow : Window
+public partial class MainWindow : AppWindow
 {
     private MixerViewModel? _viewModel;
     private AppMixerViewModel? _appMixer;
@@ -18,19 +18,42 @@ public partial class MainWindow : Window
     private AppPanelAnimator? _appPanelAnimator;
     private AppRowDragController? _appRowDrag;
     private AppMixerDockController? _appMixerDock;
+    private MixerWindowSizer? _sizer;
+    private MixerZoom? _zoom;
+
+    public static readonly DependencyProperty StripWidthProperty = DependencyProperty.Register(
+        nameof(StripWidth), typeof(double), typeof(MainWindow), new PropertyMetadata(double.NaN));
+
+    /// <summary>Width of every strip card, set by <see cref="MixerWindowSizer"/>.</summary>
+    public double StripWidth
+    {
+        get => (double)GetValue(StripWidthProperty);
+        set => SetValue(StripWidthProperty, value);
+    }
 
     public bool LaunchMinimized => _viewModel?.TrayOptions.LaunchMinimized == true;
+
+    /// <summary>Brings the window back from the tray when a second launch asks us to show.</summary>
+    public void RestoreFromTray() => _traySync?.Restore();
 
     public MainWindow()
     {
         InitializeComponent();
         Title = $"AudioHQ v{AppVersion.Display}";
-        VersionText.Text = $"v{AppVersion.Display}";
+        HeaderSubtitle = $"v{AppVersion.Display}";
 
         try
         {
             _viewModel = new MixerViewModel();
             DataContext = _viewModel;
+            _sizer = new MixerWindowSizer(this, _viewModel.Settings);
+            HeaderTheme.Changed += _sizer.HeaderChanged;
+            _zoom = new MixerZoom(this);
+            _viewModel.Channels.CollectionChanged += (_, _) =>
+            {
+                _zoom.Update();
+                _sizer.UpdateStrips();
+            };
             RestoreWindowPosition();
 
             // Per-app mixer lives in its own view model, bound to the left panel only.
@@ -41,6 +64,10 @@ public partial class MainWindow : Window
             AppPanel.IsVisibleChanged += (_, _) => SyncPanelVisibility();
             StateChanged += (_, _) => SyncPanelVisibility();
             SyncPanelVisibility();
+            void SyncToolsVisibility() =>
+                _viewModel.Tools.SetHostVisible(IsVisible && WindowState != WindowState.Minimized);
+            IsVisibleChanged += (_, _) => SyncToolsVisibility();
+            StateChanged += (_, _) => SyncToolsVisibility();
             _appPanelAnimator = new AppPanelAnimator(this, AppPanel);
             _appRowDrag = new AppRowDragController(AppPanel, () => _appMixer);
             _appMixerDock = new AppMixerDockController(this, () => _appMixer, () => _viewModel);
@@ -62,6 +89,11 @@ public partial class MainWindow : Window
             _viewModel?.Dispose();
             throw;
         }
+    }
+
+    private void Scenes_Click(object sender, RoutedEventArgs e)
+    {
+        if (_viewModel is not null) ScenesWindow.ShowFor(this, _viewModel.Scenes);
     }
 
     private void Options_Click(object sender, RoutedEventArgs e)
@@ -104,10 +136,11 @@ public partial class MainWindow : Window
     {
         if (_viewModel is null) return;
         WindowPositionPersistence.Save(this, _viewModel.Settings);
+        _sizer?.Save(_viewModel.Settings);
         _viewModel.SaveSettings();
     }
 
-    private void AppMixerDock_Click(object sender, RoutedEventArgs e) => _appMixerDock?.Toggle();
+    private void AppMixerDock_Click(object sender, RoutedEventArgs e) => _appMixerDock?.Detach();
 
     // Drag-reorder an app row. The drag handle (bottom-left of each row) starts the drag;
     // a ghost adorner follows the cursor and the source row is dimmed while dragging.
@@ -236,30 +269,27 @@ public partial class MainWindow : Window
         if (_viewModel is null || sender is not Button button) return;
 
         var devices = _viewModel.GetAvailableDevices();
-        var menu = new ContextMenu { PlacementTarget = button, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+        var menu = AppMenu.Create();
+        menu.PlacementTarget = button;
+        menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
 
-        if (devices.Count == 0)
+        if (devices.Count == 0) menu.AddRow("No more devices available", null);
+        foreach (var device in devices)
         {
-            menu.Items.Add(new MenuItem { Header = "No more devices available", IsEnabled = false });
-        }
-        else
-        {
-            foreach (var device in devices)
+            var id = device.ID;
+            menu.AddRow(device.FriendlyName, () =>
             {
-                var id = device.ID;
-                var item = new MenuItem { Header = device.FriendlyName };
-                item.Click += (_, _) =>
-                {
-                    // A device menu may stay open across an unplug or a source switch.
-                    var current = _viewModel.GetAvailableDevices().FirstOrDefault(d => d.ID == id);
-                    if (current is not null) _viewModel.AddChannel(current);
-                };
-                menu.Items.Add(item);
-            }
+                // A device menu may stay open across an unplug or a source switch.
+                var current = _viewModel.GetAvailableDevices().FirstOrDefault(d => d.ID == id);
+                if (current is not null) _viewModel.AddChannel(current);
+            });
         }
 
         menu.IsOpen = true;
     }
+
+    protected override void OnUserResized(bool widthChanged, bool heightChanged) =>
+        _sizer?.UserResized(widthChanged, heightChanged);
 
     protected override void OnDeactivated(EventArgs e)
     {
@@ -280,6 +310,7 @@ public partial class MainWindow : Window
 
     protected override void OnClosed(EventArgs e)
     {
+        if (_sizer is not null) HeaderTheme.Changed -= _sizer.HeaderChanged;
         _appMixerDock?.CloseFloating();
         _traySync?.Dispose();
         _appMixer?.Dispose();

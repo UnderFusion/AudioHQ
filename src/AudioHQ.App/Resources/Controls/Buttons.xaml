@@ -13,15 +13,18 @@
     <Style x:Key="DarkButton" TargetType="Button">
         <Setter Property="Foreground" Value="{StaticResource Brush.TextPrimary}" />
         <Setter Property="Background" Value="{StaticResource Brush.Control}" />
+        <Setter Property="Height" Value="{StaticResource Size.Control}" />
+        <Setter Property="Padding" Value="0" />
         <Setter Property="FontSize" Value="{StaticResource FontSize.BodyStrong}" />
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
                     <Border x:Name="Bg" Background="{TemplateBinding Background}" CornerRadius="{StaticResource Radius.Md}"
                             BorderBrush="{StaticResource Brush.BorderAccent}" BorderThickness="1">
-                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="{TemplateBinding Padding}" />
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
@@ -80,6 +83,12 @@
         <Setter Property="Foreground" Value="{StaticResource Brush.OnAccent}" />
     </Style>
 
+    <!-- Quiet destructive action for repeated rows, where a filled red button per row would
+         outweigh everything else. -->
+    <Style x:Key="DarkButtonDangerQuiet" TargetType="Button" BasedOn="{StaticResource DarkButton}">
+        <Setter Property="Foreground" Value="{StaticResource Brush.FaderRed}" />
+    </Style>
+
     <!-- Small square glyph button (rename pencil is inline; this is the remove x / add +). -->
     <Style x:Key="IconButton" TargetType="Button">
         <Setter Property="Background" Value="Transparent" />
@@ -88,6 +97,7 @@
         <Setter Property="FontSize" Value="{StaticResource FontSize.BodyStrong}" />
         <Setter Property="FontWeight" Value="Bold" />
         <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
         <Setter Property="Padding" Value="0" />
         <Setter Property="Template">
             <Setter.Value>
@@ -106,22 +116,26 @@
     </Style>
 
     <!-- Sliders glyph that lives inside the EQ pill (transparent so the pill shows through).
-         No tooltip; the icon just recolours on hover to signal it is clickable. -->
+         Hover lightens the pill's whole right end, following its rounded corners, which reads
+         on both the grey (EQ off) and the blue (EQ on) pill. -->
     <Style x:Key="PillGearButton" TargetType="Button">
         <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <Border Background="Transparent">
-                        <Viewbox Width="14" Height="14">
-                            <Path x:Name="Glyph" Fill="{StaticResource Brush.TextPrimary}"
-                                  Data="M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z" />
-                        </Viewbox>
-                    </Border>
+                    <Grid Background="Transparent">
+                        <Border x:Name="End" CornerRadius="{StaticResource Radius.PillEnd}"
+                                Background="{StaticResource Brush.PillHover}" Visibility="Hidden" />
+                        <Path Width="{StaticResource Size.GlyphSm}" Height="{StaticResource Size.GlyphSm}" Stretch="Uniform"
+                              x:Name="Glyph" Fill="{StaticResource Brush.TextPrimary}"
+                              Data="M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z" />
+                    </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Glyph" Property="Fill" Value="{StaticResource Brush.AccentInfo}" />
+                            <Setter TargetName="End" Property="Visibility" Value="Visible" />
+                            <Setter TargetName="Glyph" Property="Fill" Value="{StaticResource Brush.OnAccent}" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -133,6 +147,7 @@
          pinned state is read from the row's IsPinned via a data trigger). -->
     <Style x:Key="PinButton" TargetType="Button">
         <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="Width" Value="22" />
         <Setter Property="Height" Value="22" />
@@ -141,10 +156,9 @@
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
                     <Border Background="Transparent">
-                        <Viewbox Width="15" Height="15">
-                            <Path x:Name="Glyph" Fill="{StaticResource Brush.TextMuted}"
-                                  Data="M16 9V4h1c.55 0 1-.45 1-1s-.45-1-1-1H7c-.55 0-1 .45-1 1s.45 1 1 1h1v5c0 1.66-1.34 3-3 3v2h5.97v7l1 1 1-1v-7H19v-2c-1.66 0-3-1.34-3-3z" />
-                        </Viewbox>
+                        <Path Width="{StaticResource Size.Glyph}" Height="{StaticResource Size.Glyph}" Stretch="Uniform"
+                              x:Name="Glyph" Fill="{StaticResource Brush.TextMuted}"
+                              Data="M16 9V4h1c.55 0 1-.45 1-1s-.45-1-1-1H7c-.55 0-1 .45-1 1s.45 1 1 1h1v5c0 1.66-1.34 3-3 3v2h5.97v7l1 1 1-1v-7H19v-2c-1.66 0-3-1.34-3-3z" />
                     </Border>
                     <ControlTemplate.Triggers>
                         <DataTrigger Binding="{Binding IsPinned}" Value="True">

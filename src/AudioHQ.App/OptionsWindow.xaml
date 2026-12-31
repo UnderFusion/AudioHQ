@@ -1,69 +1,131 @@
-<Window x:Class="AudioHQ.App.OptionsWindow"
+<local:DialogWindow x:Class="AudioHQ.App.OptionsWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:AudioHQ.App"
         Title="AudioHQ - Options"
-        Background="{StaticResource Brush.Surface}"
-        SizeToContent="WidthAndHeight"
-        WindowStartupLocation="Manual"
-        ResizeMode="NoResize"
-        ShowInTaskbar="False">
-    <!-- Every gap here is a spacing token: the three section labels used to sit on three
-         different margins (0,0,0,4 / 0,14,0,4 / 0,18,0,6) for the same role. -->
-    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-    <StackPanel Margin="{StaticResource Inset.L}" MinWidth="{StaticResource Options.UpdateWidth}">
-        <TextBlock Text="Options" Style="{StaticResource DialogTitle}"
-                   Margin="{StaticResource Gap.BottomM}" />
-
-        <TextBlock Text="source" Style="{StaticResource DialogSectionLabel}"
-                   Margin="{StaticResource Gap.SectionLabelFirst}" />
-        <ComboBox Style="{StaticResource DarkCombo}" Height="28" ItemsSource="{Binding Sources}"
-                  SelectedItem="{Binding SelectedSource}">
-            <ComboBox.ItemTemplate>
-                <DataTemplate>
-                    <TextBlock Text="{Binding FriendlyName}" />
-                </DataTemplate>
-            </ComboBox.ItemTemplate>
-        </ComboBox>
-        <CheckBox Content="Follow the Windows default output" Style="{StaticResource DialogCheckBox}"
-                  IsEnabled="{Binding CanChangeSourceMode}" IsChecked="{Binding FollowWindowsDefault}"
-                  ToolTip="Choosing a source above pins it until you enable this again." />
-
-        <TextBlock Text="latency" Style="{StaticResource DialogSectionLabel}"
-                   Margin="{StaticResource Gap.SectionLabel}" />
-        <ComboBox Style="{StaticResource DarkCombo}" Height="28" ItemsSource="{Binding LatencyPresets}"
-                  SelectedItem="{Binding SelectedLatency}" />
-
-        <TextBlock Text="tray &amp; startup" Style="{StaticResource DialogSectionLabel}"
-                   Margin="{StaticResource Gap.SectionLabel}" />
-        <CheckBox Content="Close to system tray" Style="{StaticResource DialogCheckBox}"
-                  IsChecked="{Binding TrayOptions.CloseToTray}" />
-        <CheckBox Content="Minimize to system tray" Style="{StaticResource DialogCheckBox}"
-                  IsChecked="{Binding TrayOptions.MinimizeToTray}" />
-        <CheckBox Content="Launch minimized to system tray" Style="{StaticResource DialogCheckBox}"
-                  IsChecked="{Binding TrayOptions.LaunchMinimized}" />
-        <CheckBox Content="Run with Windows" Style="{StaticResource DialogCheckBox}"
-                  IsChecked="{Binding TrayOptions.RunWithWindows}" />
-
-        <StackPanel DataContext="{Binding Updates}" Width="{StaticResource Options.UpdateWidth}" HorizontalAlignment="Left">
-            <TextBlock Text="about &amp; updates" Style="{StaticResource DialogSectionLabel}"
-                       Margin="{StaticResource Gap.SectionLabel}" />
-            <TextBlock Text="{Binding About}" Style="{StaticResource DialogBody}" />
-            <CheckBox Content="Check for updates at startup" Style="{StaticResource DialogCheckBox}"
-                      IsChecked="{Binding CheckOnStartup}" />
-            <TextBlock Text="{Binding Status}" Style="{StaticResource DialogSectionLabel}" TextWrapping="Wrap"
-                       Margin="{StaticResource Gap.BottomS}" AutomationProperties.LiveSetting="Polite" />
-            <StackPanel Orientation="Horizontal">
-                <Button Content="Check for updates" Style="{StaticResource DarkButton}" Command="{Binding CheckCommand}"
-                        Width="{StaticResource Options.ActionWidth}" Height="{StaticResource Options.ActionHeight}" />
-                <Button Content="Install and restart" Style="{StaticResource DarkButtonAccent}" Command="{Binding InstallCommand}"
-                        Width="{StaticResource Options.ActionWidth}" Height="{StaticResource Options.ActionHeight}"
-                        Margin="{StaticResource Gap.LeftS}" ToolTip="Requires a verified newer portable release" />
+        HeaderTitle="Options"
+        Width="{StaticResource Options.Width}"
+        MinWidth="{StaticResource Options.MinWidth}">
+    <!-- One titled card per topic; a hairline splits the groups inside a card. Rows are all one
+         control height, so nothing here sets a gap that is not a spacing token. -->
+    <ScrollViewer Style="{StaticResource DialogScrollViewer}">
+    <StackPanel Margin="{StaticResource Inset.Dialog}">
+        <TextBlock Text="Audio" Style="{StaticResource DialogFirstSectionTitle}" />
+        <Border Style="{StaticResource SectionCard}">
+            <StackPanel>
+                <TextBlock Text="Source device" Style="{StaticResource DialogSectionLabel}"
+                           Margin="{StaticResource Gap.RowAction}" />
+                <ComboBox Style="{StaticResource DarkCombo}" ItemsSource="{Binding Sources}"
+                          SelectedItem="{Binding SelectedSource}" AutomationProperties.Name="Source device">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding FriendlyName}" TextTrimming="CharacterEllipsis" />
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+                <CheckBox Content="Follow the Windows default output" Style="{StaticResource DialogCheckBox}"
+                          Margin="{StaticResource Gap.TopS}"
+                          IsEnabled="{Binding CanChangeSourceMode}" IsChecked="{Binding FollowWindowsDefault}"
+                          ToolTip="Choosing a source above pins it until you enable this again." />
+                <Border Style="{StaticResource SectionDivider}" />
+                <TextBlock Text="Latency" Style="{StaticResource DialogSectionLabel}"
+                           Margin="{StaticResource Gap.BottomS}" />
+                <ComboBox Style="{StaticResource DarkCombo}" ItemsSource="{Binding LatencyPresets}"
+                          SelectedItem="{Binding SelectedLatency}" Margin="{StaticResource Gap.BottomS}"
+                          AutomationProperties.Name="Latency" />
             </StackPanel>
-        </StackPanel>
+        </Border>
 
-        <Button Content="Close" Style="{StaticResource DarkButtonAccent}" Click="Close_Click"
-                Width="80" Height="28" HorizontalAlignment="Right"
-                Margin="{StaticResource Gap.TopM}" />
+        <TextBlock Text="Outputs" Style="{StaticResource DialogSectionTitle}" />
+        <Border Style="{StaticResource SectionCard}" DataContext="{Binding Tools}">
+            <StackPanel>
+                <CheckBox Content="Show level meters" Style="{StaticResource DialogCheckBox}"
+                          IsChecked="{Binding ShowLevelMeters}" />
+                <CheckBox Content="Delay individual outputs" Style="{StaticResource DialogCheckBox}"
+                          IsChecked="{Binding OutputDelayEnabled}"
+                          ToolTip="Line up speakers that play at slightly different times by delaying the faster ones." />
+                <StackPanel Visibility="{Binding OutputDelayEnabled, Converter={StaticResource BoolToVis}}">
+                    <Border Style="{StaticResource SectionDivider}" />
+                    <ItemsControl ItemsSource="{Binding Channels}" Focusable="False">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <DockPanel Height="{StaticResource Size.Control}">
+                                    <TextBlock Text="{Binding Name}" Style="{StaticResource DialogBody}" DockPanel.Dock="Left"
+                                               Width="{StaticResource Options.DelayNameWidth}" TextWrapping="NoWrap"
+                                               TextTrimming="CharacterEllipsis" VerticalAlignment="Center" ToolTip="{Binding Name}" />
+                                    <TextBlock Text="{Binding DelayMs, StringFormat={}{0} ms}" Style="{StaticResource DialogBody}"
+                                               DockPanel.Dock="Right" Width="{StaticResource Options.DelayValueWidth}"
+                                               TextAlignment="Right" VerticalAlignment="Center" />
+                                    <Slider Style="{StaticResource AppSlider}" Value="{Binding DelayMs}" Minimum="0"
+                                            Maximum="{Binding Source={x:Static local:MixerSettingsSanitizer.MaxDelayMs}, Mode=OneTime}"
+                                            SmallChange="1" LargeChange="10" IsSnapToTickEnabled="True" TickFrequency="1"
+                                            ToolTip="Arrow keys move by 1 ms, Page Up and Page Down by 10 ms"
+                                            AutomationProperties.Name="{Binding Name, StringFormat=Delay for {0}}" />
+                                </DockPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <Button Content="{Binding ClickLabel}" Style="{StaticResource DarkButton}" Command="{Binding ToggleClickCommand}"
+                            Margin="{StaticResource Gap.RowAction}"
+                            ToolTip="Ticks on the source device and every active output. Raise the delay of the output you hear first." />
+                </StackPanel>
+            </StackPanel>
+        </Border>
+
+        <TextBlock Text="Appearance" Style="{StaticResource DialogSectionTitle}" />
+        <Border Style="{StaticResource SectionCard}" DataContext="{Binding Appearance}">
+            <DockPanel>
+                <TextBlock Text="Window header" Style="{StaticResource DialogSectionLabel}" VerticalAlignment="Center" />
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <RadioButton Content="Seamless" GroupName="header" Style="{StaticResource DialogRadioButton}"
+                                 IsChecked="{Binding IsHeaderSeamless}" ToolTip="The header blends into the window" />
+                    <RadioButton Content="Raised bar" GroupName="header" Style="{StaticResource DialogRadioButton}"
+                                 Margin="{StaticResource Gap.LeftXl}"
+                                 IsChecked="{Binding IsHeaderRaised}" ToolTip="The header is a lighter strip" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <TextBlock Text="Tray and startup" Style="{StaticResource DialogSectionTitle}" />
+        <Border Style="{StaticResource SectionCard}">
+            <StackPanel>
+                <CheckBox Content="Close to system tray" Style="{StaticResource DialogCheckBox}"
+                          IsChecked="{Binding TrayOptions.CloseToTray}" />
+                <CheckBox Content="Minimize to system tray" Style="{StaticResource DialogCheckBox}"
+                          IsChecked="{Binding TrayOptions.MinimizeToTray}" />
+                <Border Style="{StaticResource SectionDivider}" />
+                <CheckBox Content="Run with Windows" Style="{StaticResource DialogCheckBox}"
+                          IsChecked="{Binding TrayOptions.RunWithWindows}" />
+                <CheckBox Content="Launch minimized to system tray" Style="{StaticResource DialogCheckBox}"
+                          IsChecked="{Binding TrayOptions.LaunchMinimized}" />
+            </StackPanel>
+        </Border>
+
+        <TextBlock Text="About and updates" Style="{StaticResource DialogSectionTitle}" />
+        <Border Style="{StaticResource SectionCard}" DataContext="{Binding Updates}">
+            <StackPanel>
+                <StackPanel Margin="{StaticResource Gap.RowAction}">
+                    <TextBlock Text="{Binding About}" Style="{StaticResource DialogBody}" />
+                    <TextBlock Text="{Binding Status}" Style="{StaticResource DialogSectionLabel}" TextWrapping="Wrap"
+                               Margin="{StaticResource Gap.TopXs}" AutomationProperties.LiveSetting="Polite" />
+                </StackPanel>
+                <Border Style="{StaticResource SectionDivider}" />
+                <CheckBox Content="Check for updates at startup" Style="{StaticResource DialogCheckBox}"
+                          IsChecked="{Binding CheckOnStartup}" />
+                <Grid Margin="{StaticResource Gap.RowAction}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Button Content="Check for updates" Style="{StaticResource DarkButton}" Command="{Binding CheckCommand}"
+                            Margin="{StaticResource Gap.RightXs}" />
+                    <Button Grid.Column="1" Content="Install and restart" Style="{StaticResource DarkButtonAccent}"
+                            Command="{Binding InstallCommand}" Margin="{StaticResource Gap.LeftXs}"
+                            ToolTip="Requires a verified newer portable release" />
+                </Grid>
+            </StackPanel>
+        </Border>
+
     </StackPanel>
     </ScrollViewer>
-</Window>
+</local:DialogWindow>

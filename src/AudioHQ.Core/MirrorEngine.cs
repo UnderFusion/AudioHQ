@@ -1,4 +1,5 @@
-﻿using NAudio.CoreAudioApi;
+using System.Runtime.InteropServices;
+using NAudio.CoreAudioApi;
 using NAudio.Wave;
 
 namespace AudioHQ.Core;
@@ -21,6 +22,9 @@ public sealed class MirrorEngine : IDisposable
     public string? SourceId => _session?.SourceId;
 
     public bool IsCapturing => _session?.IsCapturing == true;
+
+    /// <summary>Peak of the captured source signal, before the Windows volume of that device.</summary>
+    public LevelMeter SourceLevel { get; } = new();
 
     /// <summary>
     /// Raised when capture stops on its own - the source device was removed, disabled or
@@ -144,6 +148,7 @@ public sealed class MirrorEngine : IDisposable
         private readonly Lock _publication = new();
         private volatile StoppedEventArgs? _stopped;
         private volatile OutputChannel[] _outputs = [];
+        private readonly bool _isFloat = MixFormatProvider.IsFloat(capture.WaveFormat);
 
         public IAudioEndpoint Source => source;
         public string SourceId => id;
@@ -228,6 +233,12 @@ public sealed class MirrorEngine : IDisposable
         {
             if (!ReferenceEquals(sender, capture) || !ReferenceEquals(engine._session, this) || !IsCapturing)
                 return;
+            // An idle endpoint still wakes the capture, with nothing to deliver.
+            if (e.BytesRecorded == 0) return;
+
+            if (_isFloat)
+                engine.SourceLevel.Report(OutputLimiter.Peak(
+                    MemoryMarshal.Cast<byte, float>(e.Buffer.AsSpan(0, e.BytesRecorded))));
 
             // A concurrent removal may allow one last Write. The disposed guard drops it.
             foreach (var output in _outputs)

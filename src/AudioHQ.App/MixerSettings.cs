@@ -18,6 +18,8 @@ public sealed class ChannelDefinition
     public bool Muted { get; set; }
     public bool Active { get; set; }
     public bool Focused { get; set; }
+    // Extra delay in ms. Kept while the feature is switched off, but not applied.
+    public int DelayMs { get; set; }
     // Per-channel graphic EQ; null on channels saved before EQ existed (treated as off).
     public EqSettings? Eq { get; set; }
 }
@@ -57,14 +59,30 @@ public sealed class MixerSettings
     public double? MainWindowLeft { get; set; }
     public double? MainWindowTop { get; set; }
 
+    // Main-window size, saved only after the user resized it: null keeps the automatic size.
+    // The width leaves out the app-mixer panel, which opens and closes on its own.
+    public double? MainWindowWidth { get; set; }
+    public double? MainWindowHeight { get; set; }
+
+    // Window header look: false = seamless (default), true = a raised bar.
+    public bool RaisedHeader { get; set; }
+
     // App-wide saved EQ presets (shared across channels).
     public List<EqPreset> EqPresets { get; set; } = new();
+
+    // Saved mixes: master level plus every strip, switchable from the Scenes window, the tray
+    // submenu or a global hotkey each. Empty until the user saves one.
+    public List<SceneDefinition> Scenes { get; set; } = new();
 
     // Tray behaviour (see TrayController). RunWithWindows mirrors the HKCU Run key.
     public bool CloseToTray { get; set; }
     public bool MinimizeToTray { get; set; }
     public bool LaunchMinimized { get; set; }
     public bool RunWithWindows { get; set; }
+
+    public bool ShowLevelMeters { get; set; } = true;
+    // Opt-in: per-output delay controls. Off also means no delay is applied.
+    public bool OutputDelayEnabled { get; set; }
 
     // Opt-in: check for a newer release when the app starts. Off unless the user enables it.
     public bool CheckForUpdatesOnStartup { get; set; }

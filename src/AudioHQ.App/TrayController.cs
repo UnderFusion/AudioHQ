@@ -22,20 +22,25 @@ public sealed class TrayController : IDisposable
     private readonly Func<bool> _minimizeToTray;
     private readonly Func<bool> _closeToTray;
     private readonly Action? _onMiddleClick;
+    private readonly TrayMenu _menu;
     private readonly WinForms.NotifyIcon _icon;
     private readonly Icon _baseIcon;
     private Icon? _overlayIcon;
     private bool _exiting;
+    private WindowState _shownState;
     private List<Window> _visibleOwnedWindows = new();
     private Window? _activeWindowBeforeHide;
 
     public TrayController(Window window, Func<bool> minimizeToTray, Func<bool> closeToTray,
-        Action? onMiddleClick = null)
+        Action? onMiddleClick = null,
+        Func<IReadOnlyList<TraySceneItem>>? scenes = null,
+        Action<string>? onSceneChosen = null)
     {
         _window = window;
         _minimizeToTray = minimizeToTray;
         _closeToTray = closeToTray;
         _onMiddleClick = onMiddleClick;
+        _menu = new TrayMenu(Restore, Exit, scenes, onSceneChosen);
 
         _baseIcon = LoadIcon();
         _icon = new WinForms.NotifyIcon
@@ -51,11 +56,11 @@ public sealed class TrayController : IDisposable
             else if (e.Button == WinForms.MouseButtons.Middle) _onMiddleClick?.Invoke();
         };
 
-        var menu = new WinForms.ContextMenuStrip();
-        menu.Items.Add("Show AudioHQ", null, (_, _) => Restore());
-        menu.Items.Add(new WinForms.ToolStripSeparator());
-        menu.Items.Add("Exit", null, (_, _) => Exit());
-        _icon.ContextMenuStrip = menu;
+        // MouseUp, not MouseClick: the second of two quick right-clicks raises no click.
+        _icon.MouseUp += (_, e) =>
+        {
+            if (e.Button == WinForms.MouseButtons.Right) _menu.Open();
+        };
 
         _window.StateChanged += OnStateChanged;
     }
@@ -147,6 +152,7 @@ public sealed class TrayController : IDisposable
 
     private void OnStateChanged(object? sender, EventArgs e)
     {
+        if (_window.WindowState != WindowState.Minimized) _shownState = _window.WindowState;
         if (_window.WindowState == WindowState.Minimized && _minimizeToTray())
         {
             HideWindowSet();          // drop the full owned window set from the desktop
@@ -182,10 +188,11 @@ public sealed class TrayController : IDisposable
         }
     }
 
-    private void Restore()
+    /// <summary>Shows the main window and any owned windows hidden with it (tray icon or second launch).</summary>
+    public void Restore()
     {
         _window.Show();
-        _window.WindowState = WindowState.Normal;
+        _window.WindowState = _shownState; // normal or full screen, as it was before
         foreach (var owned in _visibleOwnedWindows.ToArray())
         {
             try
@@ -224,6 +231,7 @@ public sealed class TrayController : IDisposable
     public void Dispose()
     {
         _window.StateChanged -= OnStateChanged;
+        _menu.Close();
         _icon.Visible = false;
         _icon.Dispose();
         _overlayIcon?.Dispose();

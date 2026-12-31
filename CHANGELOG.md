@@ -3,6 +3,106 @@
 All notable changes to AudioHQ. One entry per version bump
 (see the repository versioning conventions - patch bump on every edit batch).
 
+## 0.6.7 - 2026-12-31
+
+- Public release of everything since 0.5.39.
+- An output that runs out of audio now rebuilds its reserve and plays on after one clean pause.
+  The protection added in 0.5.40 never noticed the gap, so a jittery device could keep crackling.
+- Switching scenes mutes or stops an output before changing its level and EQ, so an output that
+  was muted can no longer be heard for a moment.
+
+## 0.6.6 - 2026-12-31
+
+- New GitHub page: a feature overview and fresh pictures of the mixer with the app list, the
+  equalizer, scenes and full screen.
+
+## 0.6.5 - 2026-12-31
+
+- Menus, tooltips and message boxes use the app's dark style instead of the Windows one: the
+  add-channel list, the tray menu, right-click in text boxes and on window headers, and the
+  update and error messages.
+- Long tooltips wrap instead of running across the screen, and device or scene names with an
+  underscore are shown in full in menus.
+- Strips that do not fit the window scroll with a slim bar like the other lists have.
+- Tab shows a blue outline around the focused control instead of the dotted Windows one, and no
+  longer stops on invisible parts of the app volume sliders.
+
+## 0.6.4 - 2026-12-31
+
+- Full screen shows the whole mixer enlarged and centred, instead of thin faders stretched over
+  the screen with the app list far away from them.
+- Going full screen works when the window was never resized by hand; it used to jump back to its
+  small size.
+- The main window has a full-screen button in its header, next to minimize.
+- The hand cursors are a quarter smaller, about the size of the Windows arrow.
+- Opening the window from the tray keeps it full screen if it was, and Options, Scenes and the
+  EQ editor open on the same screen as a full-screen mixer.
+
+## 0.6.3 - 2026-12-31
+
+- New open and closed hand cursors, taken from the Mocu cursor theme (CC0).
+- Strips and app rows also show the closed hand while they are dragged.
+
+## 0.6.2 - 2026-12-31
+
+- Every window has its own header in the app's style instead of the Windows title bar. The main
+  one also holds Scenes and Options, so the separate title row is gone.
+- Options has a new Appearance section with two header looks: Seamless (default) and Raised bar.
+- An open hand marks everything that can be dragged, and it closes while a window moves.
+- Every window can be resized. Strips and faders grow with the main window, the equalizer graph
+  with its window, and dialogs scroll when they are too small. The main window's size is saved.
+- Dialogs no longer repeat the Close button at the bottom.
+
+## 0.6.1 - 2026-12-31
+
+- An oversized log left by a version before 0.5.40 is now deleted instead of being kept as
+  the backup, where it could hold hundreds of MB.
+
+## 0.6.0 - 2026-12-31
+
+- Rounds up the 0.5.40 to 0.5.44 work: about a third of the old mirror latency, a limiter,
+  mixed speaker layouts, scenes, level meters, optional output delay and restyled dialogs.
+- Softened the EQ editor hover to one step above the pill's own colour.
+- Refreshed the mixer picture on the GitHub page.
+
+## 0.5.44 - 2026-12-30
+
+- The EQ editor icon has a cleaner hover: the pill's right end lightens instead of showing
+  a dark box behind the icon.
+- Centred the EQ, scenes, options, pin and app mute icons, which sat about 1 px off.
+
+## 0.5.43 - 2026-12-30
+
+- Options, Scenes and the equalizer now share one layout: titled section cards, dividers,
+  equal row heights and check boxes, radio buttons and inputs in the app's dark style.
+- Restyled the vertical faders and lined up the master strip with the channel strips.
+- Fixed the EQ editor icon vanishing on hover while EQ is on.
+- Fixed two preset names drawn over each other for unsaved EQ changes, and the 0 dB line
+  sitting slightly above the fader centres.
+
+## 0.5.42 - 2026-12-30
+
+- Fixed left and right swapping for a moment when stale audio was skipped mid-frame.
+- An output whose driver hangs while opening no longer blocks the app twice as long.
+- Tightened low-latency shutdown order and test click handling when the source disappears.
+
+## 0.5.41 - 2026-12-30
+
+- Added scenes: save the whole mix and switch it from the app, the tray or a hotkey.
+- Added level meters on every strip. They pause while the window is hidden.
+- Added an optional delay per output with a test click, off by default in Options.
+- A second launch now brings the running window forward instead of starting another copy.
+
+## 0.5.40 - 2026-12-30
+
+- Cut mirror latency to about a third: measured 109 -> 35 ms on the 30 ms preset and
+  74 -> 26 ms on the 15 ms preset. Capture now wakes for every 10 ms period instead of
+  every 50 ms, and each output keeps only as much audio in reserve as its device needs.
+- Presets up to 15 ms use the driver's short engine periods where available.
+- Added a limiter, so boosted faders and EQ no longer clip.
+- Mono, stereo and surround devices can now be mixed freely.
+- Limited `audiohq.log` to 2 MB plus one older file.
+
 ## 0.5.39 - 2026-12-30
 
 - Refreshed the GitHub overview with the current mixer and EQ, first-run steps,

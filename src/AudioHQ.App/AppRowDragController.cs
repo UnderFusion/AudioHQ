@@ -39,7 +39,7 @@ public sealed class AppRowDragController
         GiveFeedbackEventHandler giveFeedback = (_, gev) =>
         {
             gev.UseDefaultCursors = false;
-            Mouse.SetCursor(Cursors.SizeAll);
+            Mouse.SetCursor(AppCursors.Grabbing);
             if (_dragAdorner != null && GetCursorPos(out POINT pt))
             {
                 var rel = _panel.PointFromScreen(new Point(pt.X, pt.Y));

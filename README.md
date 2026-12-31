@@ -7,12 +7,24 @@
   Set the volume and EQ for each extra output independently.
 </p>
 <p align="center">
+  <a href="https://github.com/UnderFusion/AudioHQ/releases/latest"><img src="https://img.shields.io/github/v/release/UnderFusion/AudioHQ?label=latest&color=22c55e" alt="Latest release"></a>
+  <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-3b82f6" alt="Windows 10 and 11">
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/UnderFusion/AudioHQ?color=64748b" alt="MIT license"></a>
+</p>
+<p align="center">
   <a href="https://github.com/UnderFusion/AudioHQ/releases/latest"><strong>Download for Windows x64</strong></a>
   &nbsp; &middot; &nbsp; <a href="CHANGELOG.md">What's new</a>
   &nbsp; &middot; &nbsp; <a href="https://github.com/UnderFusion/AudioHQ/issues/new">Report a problem</a>
 </p>
 
-![AudioHQ mirroring speakers to headphones and a living room output, with a six-band EQ open for the headphones](docs/screenshot.png)
+![AudioHQ mixer sending speaker audio to headphones and a living room output, with per-app volumes on the left](docs/screenshot.png)
+
+- **One source, many outputs.** Mirror your speakers to headphones, HDMI or a USB DAC at the same time.
+- **A strip for each output.** Every device gets its own fader up to 150%, mute, level meter and EQ.
+- **App volumes next to it.** Turn down a game or a call without leaving the mixer.
+- **Whole mixes in one key press.** Save them as scenes and switch with a hotkey or from the tray.
+- **Short delay.** About 26 ms measured on the 15 ms preset and 35 ms on the 30 ms preset, before your hardware adds its own.
+- **Portable and free.** One file, no installer, no account.
 
 ## Play through a second device
 
@@ -25,13 +37,26 @@
 
 ## Set up your mix
 
+![Equalizer with six bands for the headphones, next to the Scenes window with saved mixes and their hotkeys](docs/eq-and-scenes.png)
+
 | What you want to do | Where to find it |
 | --- | --- |
 | Keep two rooms at different levels | Set each output from 0 to 150%. Double-click its name to rename it, or drag the grip to reorder it. |
 | Tune a pair of headphones | Click the sliders beside **EQ**. Choose 3 or 6 bands, adjust the width of each band with **Q**, then save a preset. Click **EQ** to hear the difference. |
 | Send only bass to a shaker | Enable **Bass-only (low-pass)** in that output's EQ and choose a cutoff and slope. |
+| Switch the whole mix at once | Open **Scenes** (the layers icon), name the current mix and save it. Apply it there, from the tray menu, or with a hotkey you choose. |
 | Turn down one app | Open the left chevron for the Windows default device's app mixer. Pin, reorder or mute apps, or detach the panel. |
+| See which outputs have signal | Watch the meter beside each fader. Turn meters off in **Options** if you prefer. |
+| Line up speakers that echo | Enable **Delay individual outputs** in **Options**, play the test click and raise the delay of the output you hear first. |
 | Switch a second output from the tray | Select the dot on its strip, then middle-click the tray icon. Startup and tray preferences are in **Options**. |
+
+### Any window size
+
+Drag any window edge and the faders and strips grow with it. The full-screen button
+in the header, or a double-click on it, enlarges the whole mixer. Pick one of two header
+looks under **Appearance** in **Options**.
+
+![The same mixer in full screen, with taller faders and larger strips](docs/full-screen.png)
 
 ## Device changes and delay
 
@@ -39,11 +64,12 @@ Enable **Follow the Windows default output** in **Options** to switch sources wh
 the new default settles. Selecting a specific source pins it. If that device
 disappears, AudioHQ can use a fallback and return when the preferred source is available.
 
-Start with **Low (30 ms)**. Try **Ultra (15 ms)** on a stable wired setup.
+Start with **Low (30 ms)**. Try **Ultra (15 ms)** on a stable wired setup, where
+AudioHQ also uses the driver's short low-latency mode if it has one.
 For crackling audio, try **Balanced (60 ms)** or **Safe (100 ms)**. Changing the
-preset briefly reopens active outputs. These values control buffering. Bluetooth,
-drivers and hardware add their own delay. AudioHQ adjusts each output's sample
-rate slightly to keep the delay from growing over time.
+preset briefly reopens active outputs. Expect roughly 5 to 15 ms on top of the preset.
+Bluetooth, drivers and hardware add their own delay. AudioHQ adjusts each output's
+sample rate slightly to keep the delay from growing over time.
 
 <details>
 <summary><strong>A device disappeared or won't play</strong></summary>
@@ -63,12 +89,12 @@ information before sharing excerpts.
 
 ## Updates and settings
 
-Open **Options**, then choose **Check for updates** under **about & updates**.
+Open **Options**, then choose **Check for updates** under **About and updates**.
 Startup checks are off by default. Checks contact GitHub Releases without
 sending audio, device names or settings. On the portable build, **Install and
 restart** asks for confirmation before downloading. Playback pauses during restart.
 
-Upgrading from a version without the update button? Exit AudioHQ from the tray,
+Upgrading from v0.5.37 or older, which has no update button? Exit AudioHQ from the tray,
 extract the new ZIP and run the new `AudioHQ.exe`. Your preferences and EQ presets
 live in `%APPDATA%\AudioHQ\settings.json` and carry over between builds.
 

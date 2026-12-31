@@ -105,8 +105,8 @@ internal static class PortableInstaller
         catch (Exception ex)
         {
             Log.Write($"Update installation failed: {ex.Message}");
-            MessageBox.Show($"Update failed. Check AudioHQ.exe and its backup before restarting.\n{ex.Message}",
-                "AudioHQ update", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageWindow.ShowError("Update failed",
+                $"Check AudioHQ.exe and its backup before restarting.\n{ex.Message}");
         }
         return true;
     }

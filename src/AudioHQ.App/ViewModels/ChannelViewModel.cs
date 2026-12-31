@@ -25,6 +25,8 @@ public sealed class ChannelViewModel : ViewModelBase
     private bool _isEditing;
     private bool _isFocused;
     private string _status = "";
+    private int _delayMs;
+    private readonly Func<bool> _delayEnabled;
 
     /// <summary>Current Windows identity of the target device.</summary>
     public string DeviceId { get; private set; }
@@ -35,8 +37,10 @@ public sealed class ChannelViewModel : ViewModelBase
     public ChannelViewModel(MirrorEngine engine, string deviceId, bool present,
         string name, double gain, Func<int> latencyMs, Action onChanged,
         EqPresetStore presets, EqSettings? eq = null, string? deviceName = null,
-        bool muted = false)
+        bool muted = false, int delayMs = 0, Func<bool>? delayEnabled = null)
     {
+        _delayMs = delayMs;
+        _delayEnabled = delayEnabled ?? (() => false);
         DeviceId = deviceId;
         DeviceName = string.IsNullOrWhiteSpace(deviceName) ? name : deviceName;
         _onChanged = onChanged;
@@ -53,12 +57,13 @@ public sealed class ChannelViewModel : ViewModelBase
         // changes.
         _lifecycle = new ChannelLifecycleController(
             engine, deviceId, latencyMs, present,
-            request: () => new ChannelActivationRequest(Name, _gain, _isMuted, _eq.ToSettings()),
+            request: () => new ChannelActivationRequest(Name, _gain, _isMuted, _eq.ToSettings(), EffectiveDelayMs),
             channelName: () => Name,
             activeChanged: () => OnPropertyChanged(nameof(IsActive)),
             availabilityChanged: () => OnPropertyChanged(nameof(IsAvailable)),
             refreshStatus: RefreshUnavailableStatus,
             setStatus: status => Status = status);
+        Meter = new LevelMeterViewModel(() => _lifecycle.Channel?.Level);
     }
 
     /// <summary>The editable graphic EQ for this channel (bound by the EQ editor window).</summary>
@@ -214,6 +219,31 @@ public sealed class ChannelViewModel : ViewModelBase
 
     public string GainPercent => $"{Math.Round(_gain * 100)}%";
 
+    /// <summary>Saved delay that lines this output up with slower ones.</summary>
+    public int DelayMs
+    {
+        get => _delayMs;
+        set
+        {
+            value = Math.Clamp(value, 0, MixerSettingsSanitizer.MaxDelayMs);
+            if (_delayMs == value) return;
+            _delayMs = value;
+            ApplyDelay();
+            OnPropertyChanged();
+            _onChanged();
+        }
+    }
+
+    private int EffectiveDelayMs => _delayEnabled() ? _delayMs : 0;
+
+    /// <summary>Push the delay to the live output, also after the feature is switched on or off.</summary>
+    public void ApplyDelay()
+    {
+        if (_lifecycle.Channel is not null) _lifecycle.Channel.DelayMs = EffectiveDelayMs;
+    }
+
+    public LevelMeterViewModel Meter { get; }
+
     public string Status
     {
         get => _status;
@@ -238,6 +268,36 @@ public sealed class ChannelViewModel : ViewModelBase
 
     /// <summary>Mark the saved device as (re)appeared or gone, from the mixer's device sync.</summary>
     public void SetPresent(bool present) => _lifecycle.SetPresent(present);
+
+    /// <summary>
+    /// Apply a scene's snapshot of this strip: gain, EQ and mute, then the ON intent. The
+    /// delay is left alone, because it belongs to the hardware and not to the mix. The
+    /// IsActive setter returns early when the live state already matches the value, so the
+    /// intent is written straight to WantsActive and only a strip that is actually available
+    /// is opened or closed here - an offline one keeps the intent and reconnects later.
+    /// </summary>
+    public void ApplyMix(ChannelDefinition mix)
+    {
+        if (mix is null) return;
+        // The output keeps playing while this runs. One that ends up off or muted goes silent
+        // first, and one that was muted comes back only at its new level and curve.
+        if (!mix.Active) IsActive = false;
+        if (mix.Muted) IsMuted = true;
+        Gain = mix.Gain;
+        // Load is the preset path: it replaces the curve and pushes it onto the live output.
+        _eq.Load(mix.Eq ?? new EqSettings());
+        IsMuted = mix.Muted;
+        WantsActive = mix.Active;
+
+        if (IsActive == mix.Active) return;
+        if (mix.Active && !IsAvailable)
+        {
+            RefreshUnavailableStatus();
+            OnPropertyChanged(nameof(IsActive));
+            return;
+        }
+        IsActive = mix.Active;
+    }
 
     /// <summary>Adopt a replacement endpoint id for the same uniquely named physical output.</summary>
     public void RebindDevice(string deviceId, string deviceName)
@@ -269,6 +329,7 @@ public sealed class ChannelViewModel : ViewModelBase
         Muted = _isMuted,
         Active = _wantsActive,
         Focused = _isFocused,
+        DelayMs = _delayMs,
         Eq = _eq.ToSettings(),
     };
 }

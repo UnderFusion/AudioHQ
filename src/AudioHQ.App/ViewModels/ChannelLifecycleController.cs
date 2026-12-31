@@ -6,7 +6,7 @@ namespace AudioHQ.App.ViewModels;
 /// <summary>What the live output needs from the strip in order to open. Snapshotted at the
 /// moment of activation, so the controller never reaches back into the view model's state.</summary>
 public readonly record struct ChannelActivationRequest(
-    string Name, double Gain, bool Muted, EqSettings Eq);
+    string Name, double Gain, bool Muted, EqSettings Eq, int DelayMs = 0);
 
 /// <summary>
 /// The device half of a channel: whether a live output is open, whether its endpoint exists,
@@ -81,6 +81,7 @@ public sealed class ChannelLifecycleController
         }
 
         _channel = result.Channel;
+        if (_channel is not null) _channel.DelayMs = request.DelayMs;
         IsActive = result.IsActive;
         _setStatus(result.Status);
         if (IsActive) _retryBudget.Reset();

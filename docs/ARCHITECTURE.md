@@ -34,52 +34,90 @@ and test naming/exception patterns.
 
 ```
 source MMDevice (render endpoint)
-   |  WASAPI loopback capture (WasapiLoopbackCapture, ~10 ms chunks)
+   |  EventLoopbackCapture: event-driven WASAPI loopback, one ~10 ms period per wake-up
    v
-MirrorEngine.OnDataAvailable          [capture thread]
-   |  lock-free: iterates a published snapshot of the outputs
+MirrorEngine.OnDataAvailable          [capture thread, MMCSS "Pro Audio"]
+   |  source level meter, then a lock-free walk over the published outputs
    v  per output:
 OutputChannel.Write
-   |  safety-net backlog check: BufferedDuration > latency+25ms -> ClearBuffer
+   |  stall ceiling only: BufferedDuration > latency+200ms -> ClearBuffer
    v
 BufferedWaveProvider (2 s capacity, DiscardOnBufferOverflow)
-   |
+   |                                  [everything below: render thread]
    v
-AdaptiveResampler                          capture rate -> device mix rate,
-   |                                       ratio nudged to hold backlog at target
+ChannelMapper                              only when the device has FEWER channels
+   v
+AdaptiveResampler + BacklogGate            capture rate -> device mix rate, start
+   |                                       cushion, drift control, stale-audio skip
    v
 EqualizerProvider                          per-channel graphic EQ (3/6 peaking
    |                                       biquads + optional low-pass cascade
    |                                       per audio channel); off = bypass
    v
 VolumeSampleProvider                       GUI gain 0..1.5, mute = volume 0
-   |
    v
-WasapiOut (shared mode, event-sync; push-mode fallback)  -> physical device
+OutputLimiter                              ceiling -0.1 dB, feeds the strip's LevelMeter
+   v
+DelayLine                                  optional 0..500 ms, zero = bypass
+   v
+ChannelMapper                              only when the device has MORE channels
+   v
+MixFormatProvider                          the device's own mix format, incl. speaker mask
+   v
+LowLatencyPlayer (presets up to 15 ms) -> WasapiOut event-sync -> WasapiOut push
 ```
 
 Key decisions:
 
 - **Fan-out at the byte level.** One capture feeds N independent per-device
-  pipelines; each `OutputChannel` owns its buffer, resampler, EQ, gain and `WasapiOut`.
+  pipelines; each `OutputChannel` owns its buffer, resampler, EQ, gain and player.
   A slow/failed device cannot stall the others (worst case it resyncs). The
   capture callback backs this up with a per-output `try/catch`: a channel that
   throws is logged once (`OutputChannel.NoteWriteFailure`) and skipped, so it
   cannot unwind the callback and cut audio to the rest.
-- **Drift compensation (`AdaptiveResampler`).** The capture clock and each
-  output clock run independently, so a fixed-ratio resample lets the backlog
-  slowly creep (delay grows, then a hard flush jumps it back - audible on low
-  latency). Instead, every output runs through `AdaptiveResampler`: it reads the
-  minimum `BufferedDuration` over each control window, smooths it, and steers the resample ratio (a P
-  controller, capped at +/-0.5% - inaudible pitch) to hold the backlog at a
-  target of `latency + 5 ms` - intended to cover a full WASAPI pull plus
-  capture-chunk jitter (a lower target starves the buffer between pulls and feeds
-  silence), low enough to stay under the hard resync. It also performs the base
-  capture-rate -> device-rate conversion, so it always runs even when rates match.
-- **Backlog resync (safety net).** If a device's queue still exceeds
-  `latency + 25 ms` (a stall or large glitch the controller cannot absorb), the
-  buffer is cleared. With drift compensation this no longer fires in normal use.
-  Resync logging is limited to once every five seconds per output.
+- **Latency is a sum, not the preset.** What the listener gets is roughly the
+  capture period (~10 ms), the backlog in front of the player and the buffer inside
+  Windows (the preset). Measured by correlating the loopback of source and output:
+
+  | Route | Preset | 0.5.39 | 0.5.40 |
+  | --- | --- | --- | --- |
+  | virtual cable -> USB adapter | 30 ms | 109 ms | 35 ms |
+  | virtual cable -> USB adapter | 15 ms | 74 ms | 26 ms |
+
+  Most of the gain is `EventLoopbackCapture`. NAudio's own loopback capture polls a
+  100 ms buffer every 50 ms, so every output had to carry 50 ms lumps.
+- **Backlog target (`BacklogGate`).** The target is one device pull plus 5 ms. A pull is
+  the engine period (10 ms, or about 3 ms in low-latency mode), except in push mode,
+  which can take its whole buffer. After any gap the gate plays silence until the
+  target exists AND its margin has elapsed. The second condition matters for sources that
+  deliver large packets: they meet the amount at once but run dry when the next packet is
+  due. When an output still runs dry, and data returns within 250 ms, the target grows by
+  5 ms (at most 60) for as long as that output stays open. A longer gap is a source with
+  nothing to play and costs nothing, and neither does a gap in the first 0.5 s of playback,
+  when the device is still filling its own queue. The capture buffer reports a short read
+  (`ReadFully = false`) so the gate can see the gap; the resampler pads the player's side.
+- **Drift compensation (`AdaptiveResampler`).** The capture clock and each output clock
+  run independently. The resampler takes the minimum backlog of each 0.2 s window,
+  smooths it, and steers the resample ratio (a P controller, capped at +/-0.5% -
+  inaudible pitch) toward the target. It also performs the base rate conversion, so it
+  always runs even when rates match.
+- **Stale audio.** If the minimum of a whole window is 25 ms above the target, the
+  surplus is skipped in one step. Judging the minimum keeps a bursty source from being
+  mistaken for a stall. The writer clears the buffer only when the player has stopped
+  pulling altogether. Timing corrections are logged at most every five seconds per output.
+- **Low-latency mode (`LowLatencyPlayer`).** Presets up to 15 ms ask Windows for a short
+  shared-mode engine period through `IAudioClient3`, which NAudio does not expose
+  (`AudioClient3Interop`). The driver decides: many USB, HDMI and virtual devices offer
+  only 10 ms, and then the regular event-driven player is used. One thread owns all COM
+  objects of the stream from activation to release.
+- **Channel mapping (`ChannelMapper`).** Mono, stereo, quad, 5.1 and 7.1 convert in both
+  directions. Missing speakers fold into the nearest ones at -3 dB, the subwoofer channel
+  is dropped, and stereo stays in the front pair of a surround device. The EQ and limiter
+  run on the smaller channel count.
+- **Limiter (`OutputLimiter`).** The fader reaches 150% and the EQ +12 dB, so peaks can
+  exceed full scale. Gain drops instantly and recovers in about 120 ms, linked across
+  channels, without look-ahead and so without added delay. Audio below the ceiling is
+  bit-identical. NaN and infinity become silence.
 - **Per-channel EQ (`EqualizerProvider`).** A bank of NAudio peaking-EQ biquad
   filters (one per band per audio channel) sits between resampling and gain.
   3-band (100 / 1k / 8k Hz) or 6-band (80 / 200 / 500 / 1.2k / 3k / 8k Hz).
@@ -100,8 +138,8 @@ Key decisions:
   per channel in `settings.json`. The editor draws the response curve as a sum of
   per-band bells whose width follows Q, so it tracks both the gain faders and the
   Q knobs (the low-pass has its own numeric cutoff readout).
-- **Push-mode fallback.** Some drivers (notably NVIDIA HDMI) reject
-  event-driven shared mode; `OutputChannel` retries with `useEventSync:false`.
+- **Player fallback (`OutputPlayer`).** Low-latency, event-driven, then push mode. Some
+  drivers (notably NVIDIA HDMI in the past) reject event-driven shared mode.
 - The GUI, CLI and single-output compatibility API use `MirrorEngine`.
   `StartMirror` opens a single route from fresh endpoint IDs. The engine
   refuses a target equal to the source. It applies the saved gain, mute
@@ -111,7 +149,7 @@ Key decisions:
 
 - WASAPI capture delivers buffers on NAudio's capture thread.
   `MirrorEngine.OnDataAvailable` runs there and only does: read the outputs
-  snapshot, `BufferedWaveProvider.AddSamples` per output. It takes NO lock and
+  snapshot, one peak scan, `BufferedWaveProvider.AddSamples` per output. It takes NO lock and
   does no I/O - a UI-thread add/remove or a slow log write can never stall the
   capture callback. Keep this path allocation-light and fast.
 - `MirrorEngine` serializes start, stop, add and remove through a lifecycle lock.
@@ -120,6 +158,8 @@ Key decisions:
   stop during startup or activation from publishing a dead stream. The packet
   callback checks session identity and reads the volatile array without taking
   either engine lock. A removed output drops late packets.
+- `AudioThread` registers the capture and low-latency render threads with MMCSS, so a busy
+  CPU does not delay them. Level meters cross to the UI through one float (`LevelMeter`).
 - The resampler gathers short input reads within a fixed budget. It keeps
   partial interleaved frames and zeroes any missing output tail. Nonzero
   offsets use reusable scratch space to protect earlier samples during upsampling.
@@ -263,9 +303,29 @@ advance that count. Actual device loss bypasses this stabilization period.
   `OptionsWindow.xaml` reference them directly.
 - `MainWindow.xaml` keeps the shell layout inline, but repeated strip markup is
   named: `AppMixerRowTemplate` renders app rows, `ChannelStripTemplate` renders
-  output strips, and `MasterStripControl` owns the source master strip. The
-  master control also owns the 100% unity-line positioning because that logic
-  depends on named elements inside the strip.
+  output strips, and `MasterStripControl` owns the source master strip.
+  `FaderScale` places the scale numbers and the 100% line by value, so they stay right
+  at any fader height.
+- **Window frame.** Every window derives from `AppWindow`, which uses `WindowChrome` to
+  replace the Windows title bar with the header in `Controls/Windows.xaml`. The header is
+  still a caption to Windows (`HTCAPTION`), so moving, snapping, shadow and rounded corners
+  stay native. Right-clicking it opens our own menu; only Alt+Space shows the Windows one. That also means WPF gets no mouse input there: a button in the
+  header must use the `HeaderButton` style to be clickable, and `AppWindow` answers
+  `WM_SETCURSOR` itself to show the open hand. Dragged strips and app rows set the closed
+  hand through `GiveFeedback`. The outer 6 px of a window are its resize edge,
+  so no control may sit there. Only the main window (`IsPrimary`) minimizes and maximizes.
+- **Header look.** `HeaderSeamless.xaml` and `HeaderRaised.xaml` define the same keys.
+  `HeaderTheme` lays the raised one over the default when `MixerSettings.RaisedHeader` is set,
+  so those keys must be read through `DynamicResource`.
+- **Main-window size.** `MixerWindowSizer` keeps the window as wide as its strips until the
+  user drags a side edge. From then on the width is the user's: strips share it between
+  `Strip.MinWidth` and `Strip.MaxWidth`, and scroll below that. Dragging only the bottom edge
+  keeps the automatic width. The app-mixer panel always adds its own width, which is why the
+  saved width leaves it out. Faders take whatever height is left.
+- **Full screen.** A maximized window enlarges the mixer instead of stretching it: `MixerZoom`
+  sets a layout scale on `Board` so it looks `Main.FullViewHeight` tall (less when many strips
+  need the width) and limits its width, which keeps panel and strips centred together. Code that
+  mixes screen and element coordinates must go through `PointFromScreen` or `GetPosition`.
 - `MixerViewModel` (root, `DataContext` of `MainWindow`):
   - `Sources` - all active render devices; picking one delegates to
     `MixerSourceRecoveryViewModel`, which restarts capture and updates channel
@@ -337,7 +397,36 @@ advance that count. Actual device loss bypasses this stabilization period.
   - `ChannelRetryBudget` limits watchdog auto-reactivation attempts for a
     persistently failing output. Resume recovery, fresh device appearance and
     explicit user toggles reset the budget; forced restart attempts bypass it.
+- `PlaybackToolsViewModel` (`MixerViewModel.Tools`) owns the optional helpers:
+  - **Level meters.** One 40 ms timer reads every `LevelMeter`, applies
+    `MeterBallistics` (dB scale, instant rise, steady fall) and updates a
+    `LevelMeterViewModel` per strip. It runs only while the main window is visible and
+    the option is on. The master meter shows the captured signal, before the source's
+    Windows volume. Strip meters show what the output plays, after gain and mute.
+  - **Output delay.** Off by default. `ChannelDefinition.DelayMs` is kept while the option
+    is off, but the live delay is then zero. The source device cannot be delayed, so an
+    output can only be lined up with it by a lower latency.
+  - **Test click.** `TestClick` plays on the SOURCE device and reaches the outputs through
+    the mirror, so it carries the real delay of each one. It stops with the Options window.
 - `GainToBrushConverter` - gain label coloring from the displayed (rounded) percent (UI only).
+
+### Scenes
+
+A scene is the mix without the hardware setup: master volume and mute, plus gain, mute,
+EQ and ON intent per strip. It leaves out the source, the latency preset and output
+delays. `SceneDefinition` stores the same `ChannelDefinition` snapshot the settings use.
+
+- `SceneStore` (`MixerViewModel.Scenes`) is the only place that saves, applies, renames
+  or deletes scenes. `ScenesWindow`, the tray submenu and the hotkeys all call it.
+- `SceneApplier` matches strips by endpoint ID, then by a unique device name. Strips the
+  scene does not mention stay as they are. Strips that end up off or muted are handled
+  first, so nothing gets louder before something else gets quieter. Within a strip,
+  stopping and muting come before the level and EQ, and unmuting after them. An offline
+  strip only stores its intent and reconnects later.
+- Editing a strip clears the active scene mark. Applying a scene does not count as an edit.
+- `GlobalHotkeys` registers combinations on a message-only window, so they work from the
+  tray. A combination owned by another app is shown on its row and the scene stays usable.
+  Registration is suspended while a hotkey box has focus.
 
 ### Per-app mixer (slide-out panel)
 
@@ -393,25 +482,23 @@ it touches per-application Windows volumes, not the capture/fan-out pipeline.
   session appears. `FluidMoveBehavior` (Microsoft.Xaml.Behaviors.Wpf) on the items
   `StackPanel` animates rows sliding to their new position on any reorder.
 - **Docking.** The mixer header can move the existing `AppPanel` between the main
-  window and a borderless `AppMixerWindow`, so both modes share the same view model,
-  rows, drag behavior and scroll state. The detached host follows the main window's
+  window and an `AppMixerWindow`, so both modes share the same view model,
+  rows, drag behavior and scroll state. While detached, the window header replaces the
+  panel's own title row and holds the Attach button. The detached host follows the main window's
   left edge with the same 8 px child-window gap used by EQ placement. Its height follows
   the visible app rows up to the available work-area height. It opens fully expanded by
-  default for up to 10 apps (and no farther than the work area); a centered bottom handle
-  can shorten it.
-  It derives the limit from the live app count and the actual rendered row height, avoiding WPF's
-  constrained scroll-viewport measurement. A user drag can shorten it. The detached
-  host uses the same native draggable caption as the other app windows;
-  its X button hides rather than destroys it. Dock and attached expansion state persist
+  default for up to 10 apps (and no farther than the work area). It derives that limit from
+  the live app count and the list's desired height, because the list itself is stretched to
+  the viewport. Its edges can make it shorter, or wider for long app names.
+  Its X button hides rather than destroys it. Dock and attached expansion state persist
   separately in `MixerSettings`, allowing startup to restore attached-open,
   attached-closed, or detached exactly. The main window's left rail hides or shows the
   detached host and keeps the mixer refresh state synchronized with its visibility.
-  Attach restores the embedded panel
-  fully expanded. Its matched dock-action glyphs use a dim left-pointing Detach icon
-  and a bright right-pointing Attach icon.
+  Attach restores the embedded panel fully expanded.
 - **Main-window placement.** First launch uses WPF's centered-screen placement. Later
   launches restore the last normal `Left`/`Top` stored in `MixerSettings`, provided the
   point still intersects the current virtual desktop; invalid coordinates fall back to center.
+  A saved size is limited to the desktop as well.
   `WindowPlacement.FollowOwner` keeps modeless EQ and Options windows at their current
   offsets when the main window moves; manually moving a child updates that offset.
 - **EQ preset actions.** `EqWindow` retains the last selected non-Default preset when
@@ -425,8 +512,9 @@ it touches per-application Windows volumes, not the capture/fan-out pipeline.
 
 - `TrayController` owns a WinForms `NotifyIcon` (the only reason `UseWindowsForms`
   is on) loaded from `app.ico` embedded in the exe as a resource (so the portable
-  single-file build needs no loose icon). It provides a Show/Exit menu,
-  restore-on-double-click, and reads `MixerViewModel.TrayOptions.MinimizeToTray` /
+  single-file build needs no loose icon). Right-click opens `TrayMenu` (Show/Scenes/Exit),
+  a WPF menu that must be brought to the foreground or it would not notice a click outside
+  it; it also closes when the app is deactivated. The controller toggles the window on click, and reads `MixerViewModel.TrayOptions.MinimizeToTray` /
   `TrayOptions.CloseToTray` live so the behaviour follows the Options toggles without a
   restart. `MainWindow.OnClosing` defers to it for close-to-tray. Options and EQ are
   owned modeless windows. Hiding to tray snapshots and hides the entire visible owned
@@ -440,6 +528,9 @@ it touches per-application Windows volumes, not the capture/fan-out pipeline.
   `ChannelDragDropController` handles channel-strip drag/drop reorder events.
 - `StartupRegistration` toggles a per-user `HKCU\...\Run` entry for "Run with
   Windows"; the entry is re-synced to the current exe path on each launch.
+- `SingleInstance` keeps one copy per Windows session. A later launch signals the running
+  copy, which restores its window, and exits. The update helper runs before this check, and
+  an updated copy waits up to 15 seconds for the old one to finish.
 - `App.OnStartup` creates the main window explicitly instead of using `StartupUri`,
   allowing the persisted launch-minimized option to keep it hidden from the first
   frame while the tray icon and audio engine still start normally.
@@ -463,9 +554,26 @@ it touches per-application Windows volumes, not the capture/fan-out pipeline.
   way code gets a theme value, and it throws on a missing key. Never re-declare a
   colour in C# with a fallback - that is how the fader ramp, the knob and the tray
   dot each ended up with their own drifting green.
+- **Dialogs share one skeleton.** Options, Scenes and EQ are a `DialogWindow` with one
+  `DialogSectionTitle` + `SectionCard` per topic, with a `SectionDivider` between groups
+  inside a card. Every control row is `Size.Control` tall, so neighbours share both edges.
+- **Nothing floating is stock Windows.** `Popups.xaml` owns one surface for dropdowns, menus
+  and tooltips. Code builds menus with `AppMenu`, whose single style reaches every row and
+  submenu; text boxes share `TextEditMenu`. Only tooltips and scrollbars are styled without a
+  key, because WPF creates those itself. `MessageWindow` replaces `MessageBox`, which stays
+  only as the fallback when an error keeps our own window from opening. Windows still draws the
+  tray icon's hover text.
+- **Keyboard focus** is `FocusRing` from `Focus.xaml`; a new focusable style must set it, or the
+  dotted Windows rectangle comes back.
+- **Hover must stay visible in every state.** The EQ glyph sits on a pill that is itself
+  accent blue while EQ is on, so its hover lifts the pill's right end one faint step (`Brush.PillHover`)
+  instead of turning the glyph blue.
+- **Icons are sized on the Path.** Use `Stretch="Uniform"` with a `Size.Glyph*` token. A
+  Viewbox around a Path keeps the path's origin offset and draws the icon off centre.
 - **Coupled geometry gets a shared token.** Where two places must agree (the EQ
   preset overlay sits on top of the combo's selection text), both read one token
-  (`ComboContentInset`) instead of repeating the number.
+  (`ComboContentInset`) instead of repeating the number. `Fader.ThumbHeight` likewise
+  drives the fader template and the EQ graph's 0 dB line.
 
 ## Portable updates
 
@@ -506,13 +614,9 @@ with its backup retained. See [verification](VERIFICATION.md) for recovery.
   `OutputChannel.NoteWriteFailure`. One sick device therefore cannot unwind the
   capture callback and cut audio to every other output. The guard takes no lock
   and costs nothing on the happy path - it runs on the capture thread ~100x/s.
-- **Channel-count mismatch is a named failure.** When a device's mix format has
-  a different channel count than the capture format, `OutputChannel` throws
-  `ChannelCountMismatchException` (source vs device count) instead of surfacing
-  an opaque format error; `ChannelActivationService` maps it to a status the
-  user can act on.
 - `Log.Write` appends to `audiohq.log` beside the executable and swallows
-  failures. Audio callbacks use `CallbackLog`, a bounded queue of 32 messages
+  failures. At 2 MB `LogFile` moves it to `audiohq.old.log`, replacing the previous one.
+  A backup over twice the limit (left by a version without one) is deleted. Audio callbacks use `CallbackLog`, a bounded queue of 32 messages
   drained asynchronously. Excess messages can be dropped under load.
 - Teardown never throws. `MirrorEngine.Stop` guards each step (stop capture,
   dispose capture, dispose outputs, dispose source) individually and logs what

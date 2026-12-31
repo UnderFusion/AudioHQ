@@ -16,25 +16,58 @@ internal static class EngineTunables
     /// <summary>
     /// How much audio a channel's buffer can hold at all. Only a ceiling for pathological
     /// stalls - the adaptive resampler normally keeps the real backlog near
-    /// <see cref="TargetBacklogMarginMs"/>, orders of magnitude below this.
+    /// its target, orders of magnitude below this.
     /// </summary>
     public const int BufferSeconds = 2;
 
     /// <summary>
-    /// Jitter headroom above the render buffer before a hard resync. Capture delivers ~10ms
-    /// chunks, so anything past latency + this is pure added delay rather than jitter.
-    /// Used as: maxBacklog = latencyMs + this.
+    /// Loopback capture buffer. Capacity only: every engine period is read when signalled,
+    /// so this covers a stalled thread without adding delay.
+    /// </summary>
+    public const int CaptureBufferMs = 100;
+
+    /// <summary>The Windows shared-mode engine period used by capture and the regular players.</summary>
+    public const double EnginePeriodMs = 10.0;
+
+    /// <summary>
+    /// Backlog kept beyond one device pull, covering ordinary delivery jitter. This is only
+    /// the starting point: <see cref="BacklogGate"/> raises it when an output underruns.
+    /// </summary>
+    public const double TargetBacklogMarginMs = 5.0;
+
+    /// <summary>How much the backlog target grows after each jitter underrun, and at most.</summary>
+    public const double JitterGrowthMs = 5.0;
+    public const double MaxJitterGrowthMs = 60.0;
+
+    /// <summary>A gap shorter than this is jitter. A longer one means the source went quiet.</summary>
+    public const double JitterGapSeconds = 0.25;
+
+    /// <summary>Gaps before an output has played this long say nothing about its jitter.</summary>
+    public const double JitterSettleSeconds = 0.5;
+
+    /// <summary>
+    /// When even the LOWEST backlog of a control window sits this far above the target, the
+    /// surplus is skipped at once instead of drained over many seconds.
     /// </summary>
     public const double ResyncMarginMs = 25.0;
 
-    /// <summary>
-    /// The trough (minimum backlog) the resampler steers toward, as a margin above latency.
-    /// It must stay ABOVE the WASAPI pull granularity (~latencyMs per render callback) plus
-    /// delivery jitter, or the buffer underruns at the low point and feeds silence (crackle).
-    /// Kept well under <see cref="ResyncMarginMs"/> so normal drift never trips a resync.
-    /// Raise back toward 10 if a jittery source starts to crackle.
-    /// </summary>
-    public const double TargetBacklogMarginMs = 5.0;
+    /// <summary>Writer-side ceiling above the preset, for a player that stopped pulling.</summary>
+    public const double StallCeilingMs = 200.0;
+
+    /// <summary>Presets up to this value use short engine periods when the driver has them.</summary>
+    public const int LowLatencyMaxMs = 15;
+
+    /// <summary>Wake-ups per queued buffer in low-latency mode: enough to ride out a late one.</summary>
+    public const int LowLatencyPeriodsPerQueue = 3;
+
+    /// <summary>Limiter threshold, just under full scale (-0.1 dB).</summary>
+    public const float LimiterCeiling = 0.989f;
+
+    /// <summary>Limiter recovery time. Short enough to go unnoticed, long enough not to distort bass.</summary>
+    public const float LimiterReleaseMs = 120f;
+
+    /// <summary>Longest optional output delay. Covers a slow Bluetooth or TV path.</summary>
+    public const int MaxOutputDelayMs = 500;
 
     /// <summary>Largest ratio deviation the resampler ever applies (0.5% ~= 8 cents of pitch - inaudible).</summary>
     public const double ResamplerMaxCorrection = 0.005;

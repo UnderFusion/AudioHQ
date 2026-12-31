@@ -51,6 +51,42 @@ public sealed class AdaptiveResamplerTests
         Assert.Equal(new[] { 0.5f, -0.5f, 0f, 0f }, buffer);
     }
 
+    // Endless left +0.25, right -0.25. Every other read runs dry one sample short.
+    private sealed class SplitFrames : ISampleProvider
+    {
+        private long _position;
+        private bool _dry;
+        public WaveFormat WaveFormat { get; } = WaveFormat.CreateIeeeFloatWaveFormat(48000, 2);
+
+        public int Read(float[] buffer, int offset, int count)
+        {
+            _dry = !_dry;
+            if (!_dry) return 0;
+            for (int i = 0; i < count - 1; i++) buffer[offset + i] = _position++ % 2 == 0 ? 0.25f : -0.25f;
+            return count - 1;
+        }
+    }
+
+    [Fact]
+    public void SkippingStaleAudioInsideASplitFrameDoesNotSwapLeftAndRight()
+    {
+        int skips = 0;
+        var resampler = new AdaptiveResampler(new SplitFrames(), 48000, () => 0.5, 0.1,
+            notice: text => { if (text.StartsWith("skipped", StringComparison.Ordinal)) skips++; });
+        var buffer = new float[960];
+
+        for (int i = 0; i < 100; i++)
+        {
+            resampler.Read(buffer, 0, buffer.Length);
+            for (int s = 0; s < buffer.Length; s += 2)
+            {
+                Assert.True(buffer[s] >= 0, $"left went negative after {skips} skips");
+                Assert.True(buffer[s + 1] <= 0, $"right went positive after {skips} skips");
+            }
+        }
+        Assert.True(skips > 0);
+    }
+
     [Fact]
     public void EmptyInputReturnsSilenceButZeroLengthRequestNeverPulls()
     {

@@ -37,6 +37,7 @@
         <Setter Property="Template" Value="{StaticResource PillToggleTemplate}" />
         <Setter Property="Margin" Value="{StaticResource Gap.TopXs}" />
         <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
     </Style>
 
     <!-- Master mute pill: green "ON" while playing, red "MUTED" when the master is muted. -->
@@ -60,6 +61,7 @@
         <Setter Property="Template" Value="{StaticResource MuteToggleTemplate}" />
         <Setter Property="Margin" Value="{StaticResource Gap.TopXs}" />
         <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
     </Style>
 
     <!-- EQ pill: a toggle (click switches the EQ on/off) that lights up blue while it is on. -->
@@ -85,11 +87,13 @@
     <Style x:Key="EqPillToggle" TargetType="ToggleButton">
         <Setter Property="Template" Value="{StaticResource EqPillToggleTemplate}" />
         <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
     </Style>
 
     <!-- Per-app mute: a speaker glyph that turns into a red muted-speaker when checked. -->
     <Style x:Key="MuteIconToggle" TargetType="ToggleButton">
         <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="Width" Value="22" />
         <Setter Property="Height" Value="22" />
@@ -98,10 +102,9 @@
             <Setter.Value>
                 <ControlTemplate TargetType="ToggleButton">
                     <Border Background="Transparent">
-                        <Viewbox Width="16" Height="16">
-                            <Path x:Name="Glyph" Fill="{StaticResource Brush.TextMuted}"
-                                  Data="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z" />
-                        </Viewbox>
+                        <Path Width="{StaticResource Size.Glyph}" Height="{StaticResource Size.Glyph}" Stretch="Uniform"
+                              x:Name="Glyph" Fill="{StaticResource Brush.TextMuted}"
+                              Data="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z" />
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsChecked" Value="True">
