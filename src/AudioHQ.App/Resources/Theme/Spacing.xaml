@@ -44,6 +44,8 @@
     <sys:Double x:Key="Changelog.MinWidth">360</sys:Double>
     <sys:Double x:Key="Changelog.Height">560</sys:Double>
     <sys:Double x:Key="Banner.CloseSize">18</sys:Double>
+    <!-- Room for the fold arrow in front of a row's text. -->
+    <sys:Double x:Key="Disclosure.ArrowWidth">20</sys:Double>
     <sys:Double x:Key="Dialog.MinHeight">240</sys:Double>
     <sys:Double x:Key="Dialog.ScreenGap">24</sys:Double>
     <sys:Double x:Key="Message.Width">380</sys:Double>
@@ -104,6 +106,9 @@
     <!-- Update banner: with Gap.BannerRow above and below its buttons. -->
     <Thickness x:Key="Inset.Banner">10,3</Thickness>
     <Thickness x:Key="Inset.Badge">6,1</Thickness>
+    <!-- A row that folds its content in and out, and that content: level with the text after the arrow. -->
+    <Thickness x:Key="Inset.Disclosure">12,9,18,9</Thickness>
+    <Thickness x:Key="Inset.DisclosureBody">32,0,18,12</Thickness>
     <!-- Inside the window header. -->
     <Thickness x:Key="Inset.Header">12,0</Thickness>
     <!-- Inside a text box, left and right of the text. -->
@@ -141,6 +146,8 @@
     <Thickness x:Key="Gap.RightM">0,0,12,0</Thickness>
 
     <Thickness x:Key="Gap.RightXl">0,0,18,0</Thickness>
+    <!-- A card list in a dialog of its own: clear of the header above and the scrollbar. -->
+    <Thickness x:Key="Gap.ChangelogList">0,6,18,0</Thickness>
     <Thickness x:Key="Gap.BannerText">0,3,12,3</Thickness>
     <Thickness x:Key="Gap.BannerRow">0,3,0,3</Thickness>
     <!-- Lines of a text list, and the ones nested under them. -->

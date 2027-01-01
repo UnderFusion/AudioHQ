@@ -1,4 +1,5 @@
 using System;
+using System.Threading.Tasks;
 using System.Windows;
 using AudioHQ.Core;
 using AudioHQ.App.Updates;
@@ -66,8 +67,14 @@ namespace AudioHQ.App
                 else
                     window.Show();
                 PortableInstaller.ConfirmStartup(e.Args);
+                bool restarted = PortableInstaller.IsRestart(e.Args);
+                if (PortableInstaller.Supported && !restarted)
+                    _ = Task.Run(() => PortableInstaller.CleanUpLeftovers(AppContext.BaseDirectory));
                 if (window.DataContext is ViewModels.MixerViewModel mixer)
-                    _ = mixer.Updates.CheckOnStartupAsync();
+                {
+                    if (mixer.Updates.RecordVersion(restarted)) window.ShowWhatsNewOnceVisible();
+                    _ = mixer.Updates.WatchAsync();
+                }
             }
             catch (System.Exception ex)
             {

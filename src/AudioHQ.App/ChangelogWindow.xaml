@@ -28,67 +28,79 @@
                 </Style>
             </TextBlock.Style>
         </TextBlock>
-        <!-- Over a hundred versions: only the visible ones are built. -->
-        <ItemsControl ItemsSource="{Binding Entries}" Focusable="False"
-                      VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.ScrollUnit="Pixel">
-            <ItemsControl.Template>
-                <ControlTemplate TargetType="ItemsControl">
-                    <ScrollViewer Style="{StaticResource DialogScrollViewer}" CanContentScroll="True" Focusable="True"
-                                  FocusVisualStyle="{x:Null}" AutomationProperties.Name="Changelog">
-                        <ItemsPresenter />
-                    </ScrollViewer>
-                </ControlTemplate>
-            </ItemsControl.Template>
-            <ItemsControl.ItemsPanel>
-                <ItemsPanelTemplate>
-                    <VirtualizingStackPanel Margin="{StaticResource Gap.RightXl}" />
-                </ItemsPanelTemplate>
-            </ItemsControl.ItemsPanel>
-            <ItemsControl.ItemTemplate>
-                <DataTemplate>
-                    <StackPanel Margin="{StaticResource Gap.BottomM}">
-                        <DockPanel Margin="{StaticResource Gap.FirstSectionLabel}">
-                            <TextBlock DockPanel.Dock="Right" Text="{Binding Date}" Style="{StaticResource DialogSectionLabel}" />
-                            <TextBlock Text="{Binding Title}" Style="{StaticResource DialogSectionTitle}" Margin="0" />
-                            <Border Style="{StaticResource BadgeAccent}"
-                                    Visibility="{Binding IsNew, Converter={StaticResource BoolToVis}}">
-                                <TextBlock Text="New" Style="{StaticResource BadgeText}" />
-                            </Border>
-                            <Border Style="{StaticResource Badge}"
-                                    Visibility="{Binding IsInstalled, Converter={StaticResource BoolToVis}}">
-                                <TextBlock Text="Installed" Style="{StaticResource BadgeText}" />
-                            </Border>
-                        </DockPanel>
-                        <Border Style="{StaticResource SectionCard}">
-                            <ItemsControl ItemsSource="{Binding Lines}" Focusable="False">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <DockPanel x:Name="Line" Margin="{StaticResource Gap.ListLine}">
-                                            <TextBlock x:Name="Dot" Text="&#x2022;" Style="{StaticResource DialogSectionLabel}"
-                                                       Margin="{StaticResource Gap.RightS}" />
-                                            <TextBlock x:Name="Words" Text="{Binding Text}" Style="{StaticResource DialogBody}"
-                                                       TextWrapping="Wrap" />
+        <ScrollViewer x:Name="Scroller" Style="{StaticResource DialogScrollViewer}" Focusable="True" FocusVisualStyle="{x:Null}"
+                      AutomationProperties.Name="Changelog">
+            <StackPanel Margin="{StaticResource Gap.ChangelogList}">
+                <ItemsControl ItemsSource="{Binding Entries}" Focusable="False">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <!-- One version: a row that folds its changes in and out. -->
+                            <Border Style="{StaticResource DisclosureCard}">
+                                <StackPanel>
+                                    <ToggleButton x:Name="Header" Style="{StaticResource DisclosureToggle}"
+                                                  IsChecked="{Binding StartsOpen, Mode=OneTime}"
+                                                  AutomationProperties.Name="{Binding Title}">
+                                        <DockPanel>
+                                            <TextBlock DockPanel.Dock="Right" Text="{Binding Date}" Style="{StaticResource DialogSectionLabel}"
+                                                       Margin="{StaticResource Gap.LeftM}" />
+                                            <TextBlock Text="{Binding Title}" Style="{StaticResource DialogSectionTitle}" Margin="0" />
+                                            <Border Style="{StaticResource BadgeAccent}"
+                                                    Visibility="{Binding IsNew, Converter={StaticResource BoolToVis}}">
+                                                <TextBlock Text="New" Style="{StaticResource BadgeText}" />
+                                            </Border>
+                                            <Border Style="{StaticResource Badge}"
+                                                    Visibility="{Binding IsInstalled, Converter={StaticResource BoolToVis}}">
+                                                <TextBlock Text="Installed" Style="{StaticResource BadgeText}" />
+                                            </Border>
+                                            <TextBlock Text="{Binding Summary}" TextTrimming="CharacterEllipsis"
+                                                       Margin="{StaticResource Gap.LeftM}">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock" BasedOn="{StaticResource DialogSectionLabel}">
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsChecked, RelativeSource={RelativeSource AncestorType=ToggleButton}}" Value="True">
+                                                                <Setter Property="Visibility" Value="Hidden" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
                                         </DockPanel>
-                                        <DataTemplate.Triggers>
-                                            <DataTrigger Binding="{Binding Kind}" Value="Text">
-                                                <Setter TargetName="Dot" Property="Visibility" Value="Collapsed" />
-                                            </DataTrigger>
-                                            <DataTrigger Binding="{Binding Kind}" Value="Heading">
-                                                <Setter TargetName="Dot" Property="Visibility" Value="Collapsed" />
-                                                <Setter TargetName="Words" Property="Foreground" Value="{StaticResource Brush.TextMuted}" />
-                                                <Setter TargetName="Words" Property="FontWeight" Value="SemiBold" />
-                                            </DataTrigger>
-                                            <DataTrigger Binding="{Binding Kind}" Value="SubBullet">
-                                                <Setter TargetName="Line" Property="Margin" Value="{StaticResource Gap.ListSubLine}" />
-                                            </DataTrigger>
-                                        </DataTemplate.Triggers>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                        </Border>
-                    </StackPanel>
-                </DataTemplate>
-            </ItemsControl.ItemTemplate>
-        </ItemsControl>
+                                    </ToggleButton>
+                                    <ItemsControl ItemsSource="{Binding Lines}" Focusable="False" Margin="{StaticResource Inset.DisclosureBody}"
+                                                  Visibility="{Binding IsChecked, ElementName=Header, Converter={StaticResource BoolToVis}}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <DockPanel x:Name="Line" Margin="{StaticResource Gap.ListLine}">
+                                                    <TextBlock x:Name="Dot" Text="&#x2022;" Style="{StaticResource DialogSectionLabel}"
+                                                               Margin="{StaticResource Gap.RightS}" />
+                                                    <TextBlock x:Name="Words" Text="{Binding Text}" Style="{StaticResource DialogBody}"
+                                                               TextWrapping="Wrap" />
+                                                </DockPanel>
+                                                <DataTemplate.Triggers>
+                                                    <DataTrigger Binding="{Binding Kind}" Value="Text">
+                                                        <Setter TargetName="Dot" Property="Visibility" Value="Collapsed" />
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding Kind}" Value="Heading">
+                                                        <Setter TargetName="Dot" Property="Visibility" Value="Collapsed" />
+                                                        <Setter TargetName="Words" Property="Foreground" Value="{StaticResource Brush.TextMuted}" />
+                                                        <Setter TargetName="Words" Property="FontWeight" Value="SemiBold" />
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding Kind}" Value="SubBullet">
+                                                        <Setter TargetName="Line" Property="Margin" Value="{StaticResource Gap.ListSubLine}" />
+                                                    </DataTrigger>
+                                                </DataTemplate.Triggers>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <Button Content="Show older versions" Style="{StaticResource DarkButton}" Command="{Binding ShowOlderCommand}"
+                        Click="ShowOlder_Click"
+                        Visibility="{Binding HasOlder, Converter={StaticResource BoolToVis}}" />
+            </StackPanel>
+        </ScrollViewer>
     </DockPanel>
 </local:DialogWindow>

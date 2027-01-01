@@ -64,7 +64,8 @@ A processing benchmark or a preset value cannot establish acoustic latency.
 3. In a disposable writable folder with an earlier updater-capable portable
    build, check for updates. Cancel once and verify uninterrupted mirroring.
    Confirm on a second attempt. Verify the same program path, new version,
-   preserved settings, single tray icon and previous executable backup.
+   preserved settings, single tray icon and previous executable backup. What's new
+   must open once by itself and mark the versions since the previous one.
 4. Repeat without network connectivity and with a read-only installation
    folder. A failed check or download must leave the running version intact.
 5. Update a source build the same way. The question must say that the release

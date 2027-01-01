@@ -11,6 +11,10 @@ namespace AudioHQ.App.Updates;
 
 internal sealed class ReleaseClient(HttpClient client)
 {
+    // A slow connection may take as long as it needs, as long as the download keeps moving.
+    private static readonly TimeSpan StallLimit = TimeSpan.FromMinutes(1);
+    private static readonly TimeSpan UnpackLimit = TimeSpan.FromMinutes(5);
+
     internal static ReleaseClient Default { get; } = new(new HttpClient(
         new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false })
         { Timeout = Timeout.InfiniteTimeSpan });
@@ -47,7 +51,7 @@ internal sealed class ReleaseClient(HttpClient client)
         IProgress<int>? percent = null)
     {
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
-        deadline.CancelAfter(TimeSpan.FromMinutes(5));
+        deadline.CancelAfter(StallLimit);
         using var initial = await GetAsync(release.Download, deadline.Token).ConfigureAwait(false);
         using var redirect = initial.StatusCode is HttpStatusCode.Found or HttpStatusCode.TemporaryRedirect &&
             IsAssetLocation(initial.Headers.Location)
@@ -57,6 +61,17 @@ internal sealed class ReleaseClient(HttpClient client)
         if (response.Content.Headers.ContentLength is long length && length != release.Size)
             throw new InvalidDataException("Unexpected download size.");
         await using var source = await response.Content.ReadAsStreamAsync(deadline.Token).ConfigureAwait(false);
-        return await UpdateArchive.StageAsync(release, source, directory, deadline.Token, percent).ConfigureAwait(false);
+        return await UpdateArchive.StageAsync(release, source, directory, deadline.Token,
+            new StallGuard(deadline, percent)).ConfigureAwait(false);
+    }
+
+    /// <summary>Every downloaded percent restarts the time limit.</summary>
+    private sealed class StallGuard(CancellationTokenSource deadline, IProgress<int>? next) : IProgress<int>
+    {
+        public void Report(int value)
+        {
+            deadline.CancelAfter(value < 100 ? StallLimit : UnpackLimit);
+            next?.Report(value);
+        }
     }
 }

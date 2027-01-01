@@ -3,6 +3,19 @@
 All notable changes to AudioHQ. One entry per version bump
 (see the repository versioning conventions - patch bump on every edit batch).
 
+## 0.6.9 - 2027-01-01
+
+- What's new opens by itself after an update and marks everything that changed since your
+  previous version.
+- The list is short now: the newest changes are open, older versions are single rows that unfold
+  when clicked, and Show older versions adds more.
+- Automatic update checks also run every few hours while the app stays open, not only at startup.
+  Closing the banner hides it for that version only.
+- Updates work on slow connections, as long as the download keeps moving. An interrupted download
+  says so.
+- If a new version cannot be installed, AudioHQ starts your previous one again instead of staying
+  closed.
+
 ## 0.6.8 - 2027-01-01
 
 - The update banner has an Update now button that downloads, installs and restarts, with the

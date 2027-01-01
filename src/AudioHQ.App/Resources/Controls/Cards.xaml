@@ -50,6 +50,13 @@
         <Setter Property="SnapsToDevicePixels" Value="True" />
     </Style>
 
+    <!-- A card whose first row is a DisclosureToggle. -->
+    <Style x:Key="DisclosureCard" TargetType="Border">
+        <Setter Property="Background" Value="{StaticResource Brush.SurfaceRaised}" />
+        <Setter Property="CornerRadius" Value="{StaticResource Radius.Card}" />
+        <Setter Property="Margin" Value="{StaticResource Gap.BottomS}" />
+    </Style>
+
     <!-- Hairline between groups inside a section card. -->
     <Style x:Key="SectionDivider" TargetType="Border">
         <Setter Property="Height" Value="{StaticResource Size.Hairline}" />

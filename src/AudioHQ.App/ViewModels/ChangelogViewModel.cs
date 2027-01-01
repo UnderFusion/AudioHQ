@@ -1,8 +1,11 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Windows.Input;
 using AudioHQ.App.Updates;
 using AudioHQ.Core;
 
@@ -10,14 +13,19 @@ namespace AudioHQ.App.ViewModels;
 
 /// <summary>
 /// What's new window: the history built into the app, plus the notes of an available update,
-/// which are fetched only while the window is open.
+/// which are fetched only while the window is open. Starts with the latest versions; older ones
+/// are added on request.
 /// </summary>
 public sealed class ChangelogViewModel : ViewModelBase, IDisposable
 {
+    private const int FirstPage = 8;
+    private const int NextPage = 20;
+
     private readonly ReleaseClient _client;
     private readonly CancellationTokenSource _lifetime = new();
     private readonly IReadOnlyList<ChangelogEntry> _bundled = Changelog.Bundled();
     private readonly Version _installed = Version.Parse(AppVersion.Display);
+    private IReadOnlyList<ChangelogEntry> _all = [];
     private Version? _loaded;
     private string _notice = "";
 
@@ -25,18 +33,35 @@ public sealed class ChangelogViewModel : ViewModelBase, IDisposable
     {
         Updates = updates;
         _client = client ?? ReleaseClient.Default;
-        Entries = Changelog.Combine([], _bundled, _installed);
+        ShowOlderCommand = new RelayCommand(_ => Append(NextPage));
+        Fill([]);
         Updates.PropertyChanged += Updates_PropertyChanged;
     }
 
     public UpdateViewModel Updates { get; }
-    public IReadOnlyList<ChangelogEntry> Entries { get; private set; }
+    public ObservableCollection<ChangelogEntry> Entries { get; } = [];
+    public ICommand ShowOlderCommand { get; }
+    public bool HasOlder => Entries.Count < _all.Count;
 
-    /// <summary>Progress or failure of fetching the newer notes, empty when there is nothing to say.</summary>
+    /// <summary>A finished update, or the progress of fetching newer notes. Empty when there is nothing to say.</summary>
     public string Notice
     {
         get => _notice;
-        private set { if (_notice == value) return; _notice = value; OnPropertyChanged(); }
+        internal set { if (_notice == value) return; _notice = value; OnPropertyChanged(); }
+    }
+
+    private void Fill(IReadOnlyList<ChangelogEntry> newer)
+    {
+        _all = Changelog.Combine(newer, _bundled, _installed, Updates.UpdatedFrom);
+        Entries.Clear();
+        Append(FirstPage);
+    }
+
+    private void Append(int count)
+    {
+        // Added to the list instead of replacing it, so open versions and the scroll position stay.
+        foreach (var entry in _all.Skip(Entries.Count).Take(count).ToList()) Entries.Add(entry);
+        OnPropertyChanged(nameof(HasOlder));
     }
 
     internal async Task LoadAsync()
@@ -48,8 +73,7 @@ public sealed class ChangelogViewModel : ViewModelBase, IDisposable
         {
             var newer = Changelog.Parse(await _client.ChangelogAsync(version, _lifetime.Token));
             if (_lifetime.IsCancellationRequested || version != _loaded) return;
-            Entries = Changelog.Combine(newer, _bundled, _installed);
-            OnPropertyChanged(nameof(Entries));
+            Fill(newer);
             Notice = "";
         }
         catch (Exception ex)

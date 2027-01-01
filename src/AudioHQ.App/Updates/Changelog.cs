@@ -15,15 +15,22 @@ public sealed record ChangelogEntry(Version Version, string Date, IReadOnlyList<
 {
     public string Title => $"v{Version}";
 
-    /// <summary>Newer than the running app.</summary>
+    /// <summary>The first change, shown while the version is folded.</summary>
+    public string Summary => Lines.FirstOrDefault(l => l.Kind != ChangelogLineKind.Heading)?.Text ?? "";
+
+    /// <summary>Newer than the version the user knows: not installed yet, or just installed.</summary>
     public bool IsNew { get; init; }
 
     public bool IsInstalled { get; init; }
+
+    /// <summary>Unfolded when the list opens. Older versions show one line until clicked.</summary>
+    public bool StartsOpen { get; init; }
 }
 
 /// <summary>Reads CHANGELOG.md: the copy built into the app, or the one of a newer release.</summary>
 internal static partial class Changelog
 {
+    private const int MaxOpen = 3;
     private const string ResourceName = "CHANGELOG.md";
 
     internal static IReadOnlyList<ChangelogEntry> Bundled()
@@ -36,13 +43,23 @@ internal static partial class Changelog
 
     /// <summary>
     /// The installed history with the versions above it taken from a newer changelog. Marks what
-    /// is new and what is running.
+    /// is running and what is new since <paramref name="known"/>, the version before the last
+    /// update (the running one if it was not just updated).
     /// </summary>
     internal static IReadOnlyList<ChangelogEntry> Combine(IEnumerable<ChangelogEntry> newer,
-        IEnumerable<ChangelogEntry> bundled, Version installed) =>
+        IEnumerable<ChangelogEntry> bundled, Version installed, Version? known = null) =>
         newer.Where(e => e.Version > installed).Concat(bundled)
             .DistinctBy(e => e.Version)
-            .Select(e => e with { IsNew = e.Version > installed, IsInstalled = e.Version == installed })
+            .Select((e, index) =>
+            {
+                bool isNew = e.Version > (known ?? installed);
+                return e with
+                {
+                    IsNew = isNew,
+                    IsInstalled = e.Version == installed,
+                    StartsOpen = index == 0 || (isNew && index < MaxOpen)
+                };
+            })
             .ToList();
 
     /// <summary>Newest first, exactly as the file lists them.</summary>

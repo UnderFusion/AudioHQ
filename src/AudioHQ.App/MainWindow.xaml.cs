@@ -101,6 +101,29 @@ public partial class MainWindow : AppWindow
         if (_viewModel is not null) ChangelogWindow.ShowFor(this, _viewModel.Updates);
     }
 
+    /// <summary>
+    /// Shows what an update changed. An app that starts hidden in the tray waits until its window
+    /// is opened.
+    /// </summary>
+    internal void ShowWhatsNewOnceVisible()
+    {
+        void Show() => Dispatcher.BeginInvoke(() =>
+        {
+            if (_viewModel is not null && IsVisible)
+                ChangelogWindow.ShowFor(this, _viewModel.Updates, $"AudioHQ was updated to v{AppVersion.Display}.");
+        }, System.Windows.Threading.DispatcherPriority.ContextIdle);
+
+        void Opened(object sender, DependencyPropertyChangedEventArgs e)
+        {
+            if (!IsVisible) return;
+            IsVisibleChanged -= Opened;
+            Show();
+        }
+
+        if (IsVisible) Show();
+        else IsVisibleChanged += Opened;
+    }
+
     private void Options_Click(object sender, RoutedEventArgs e)
     {
         var window = OwnedWindows.OfType<OptionsWindow>().FirstOrDefault();

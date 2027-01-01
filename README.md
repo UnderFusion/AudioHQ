@@ -90,10 +90,11 @@ information before sharing excerpts.
 ## Updates and settings
 
 Open **Options**, then choose **Check for updates** under **About and updates**.
-Startup checks are off by default. Checks contact GitHub without sending audio,
+Automatic checks, at startup and every few hours, are off by default. Checks contact GitHub without sending audio,
 device names or settings. When a new version is out, **Update** downloads it, checks
 it and restarts AudioHQ after you confirm. Playback pauses during restart.
 **What's new** lists the changes in every version, including one you have not installed yet.
+It opens by itself after an update.
 
 Upgrading from v0.5.37 or older, which has no update button? Exit AudioHQ from the tray,
 extract the new ZIP and run the new `AudioHQ.exe`. Your preferences and EQ presets
@@ -104,10 +105,11 @@ live in `%APPDATA%\AudioHQ\settings.json` and carry over between builds.
 
 AudioHQ checks the ZIP size, GitHub SHA-256 digest, archive contents and executable
 version. The executable is unsigned. Verification relies on this project's GitHub
-release. Development builds can check for updates but cannot install them.
+release. A build from source can update too; the release
+replaces it until you build again.
 
 The updater keeps `AudioHQ.exe.bak` and tries to roll back if the new version
-fails to start. For manual recovery, exit AudioHQ, rename the failed executable
+fails to start, then starts the previous one again. For manual recovery, exit AudioHQ, rename the failed executable
 and rename `AudioHQ.exe.bak` to `AudioHQ.exe`.
 
 If the settings file is damaged, AudioHQ tries `settings.json.bak` before looking

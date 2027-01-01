@@ -114,7 +114,7 @@
                             Visibility="{Binding HasUpdate, Converter={StaticResource BoolToVis}}" />
                 </StackPanel>
                 <Border Style="{StaticResource SectionDivider}" />
-                <CheckBox Content="Check for updates at startup" Style="{StaticResource DialogCheckBox}"
+                <CheckBox Content="Check for updates automatically" Style="{StaticResource DialogCheckBox}"
                           IsChecked="{Binding CheckOnStartup}" />
                 <Grid Margin="{StaticResource Gap.RowAction}">
                     <Grid.ColumnDefinitions>

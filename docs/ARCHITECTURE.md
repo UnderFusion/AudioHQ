@@ -2,7 +2,7 @@
 
 > Keep this file truthful to the code. Update it in the same commit as any
 > behavior change it describes (repository documentation convention).
-> Last updated 2026-12-30.
+> Last updated 2027-01-01.
 
 ## Solution layout
 
@@ -578,11 +578,13 @@ it touches per-application Windows volumes, not the capture/fan-out pipeline.
 ## Portable updates
 
 `UpdateViewModel` provides the About section in Options and the update banner in
-the main window. The banner belongs to the startup check and has its own state,
-so device messages in the status bubble cannot replace it. Startup checks are
-opt-in and checks never install anything. `ReleaseClient` reads the
+the main window. The banner belongs to automatic checks and has its own state,
+so device messages in the status bubble cannot replace it. Dismissing it hides that
+version until the next start. Automatic checks are opt-in, run at startup and every
+6 hours (30 minutes after a failure), and never install anything. `ReleaseClient` reads the
 [latest stable GitHub release](https://docs.github.com/en/rest/releases/releases#get-the-latest-release)
-for UnderFusion/AudioHQ. Requests have deadlines. Redirects are disabled
+for UnderFusion/AudioHQ. Metadata requests have deadlines; a
+download may take any time but stops after a minute without progress. Redirects are disabled
 except for a single HTTPS asset redirect to an allowed GitHub asset host.
 `PortableRelease` requires a canonical three-part tag and compares numeric
 versions. An unverified or missing package permits version display only.
@@ -605,12 +607,17 @@ permission to install and successful mixer startup. The helper waits for
 the original process to exit, copies itself and atomically replaces the
 original with a backup. A failed launch or exit before startup confirmation
 triggers rollback. A slow, still-live process is left alone after 45 seconds
-with its backup retained. See [verification](VERIFICATION.md) for recovery.
+with its backup retained. Replacing the file is retried for a few seconds, because an
+antivirus can hold it. After a failure the helper starts the previous version again.
+A normal start deletes installers that an interrupted update left behind. See [verification](VERIFICATION.md) for recovery.
 
 `ChangelogWindow` (What's new) shows `CHANGELOG.md`, embedded in the exe. When an
 update is available it also fetches that file as tagged for the new release from
 `raw.githubusercontent.com`, only while the window is open, and lists the newer
-versions first. `Changelog.Parse` stops where the numbering restarted (0.5.0, July
+versions first. It starts with 8 versions, folded except the newest, and adds older
+ones on request. `MixerSettings.LastVersion` tells the first start of a newer version
+(`UpdateViewModel.RecordVersion`), which opens the window by itself once the main
+window is visible. `Changelog.Parse` stops where the numbering restarted (0.5.0, July
 2026), because the older series used some of the same numbers.
 
 ## Error handling & logging
