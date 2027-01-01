@@ -40,6 +40,10 @@
     <sys:Double x:Key="Eq.MinWidth">420</sys:Double>
     <sys:Double x:Key="Scenes.Width">488</sys:Double>
     <sys:Double x:Key="Scenes.MinWidth">440</sys:Double>
+    <sys:Double x:Key="Changelog.Width">460</sys:Double>
+    <sys:Double x:Key="Changelog.MinWidth">360</sys:Double>
+    <sys:Double x:Key="Changelog.Height">560</sys:Double>
+    <sys:Double x:Key="Banner.CloseSize">18</sys:Double>
     <sys:Double x:Key="Dialog.MinHeight">240</sys:Double>
     <sys:Double x:Key="Dialog.ScreenGap">24</sys:Double>
     <sys:Double x:Key="Message.Width">380</sys:Double>
@@ -95,6 +99,11 @@
     <!-- Around a dialog's content: 24 with the 6px its scroll viewer keeps free on the right. The
          header above already gives the top space. -->
     <Thickness x:Key="Inset.Dialog">24,0,18,24</Thickness>
+    <!-- The same for a list that owns the whole dialog: it scrolls up to the right edge. -->
+    <Thickness x:Key="Inset.DialogList">24,0,0,18</Thickness>
+    <!-- Update banner: with Gap.BannerRow above and below its buttons. -->
+    <Thickness x:Key="Inset.Banner">10,3</Thickness>
+    <Thickness x:Key="Inset.Badge">6,1</Thickness>
     <!-- Inside the window header. -->
     <Thickness x:Key="Inset.Header">12,0</Thickness>
     <!-- Inside a text box, left and right of the text. -->
@@ -130,6 +139,15 @@
     <Thickness x:Key="Gap.LeftXl">18,0,0,0</Thickness>
     <Thickness x:Key="Gap.RightS">0,0,6,0</Thickness>
     <Thickness x:Key="Gap.RightM">0,0,12,0</Thickness>
+
+    <Thickness x:Key="Gap.RightXl">0,0,18,0</Thickness>
+    <Thickness x:Key="Gap.BannerText">0,3,12,3</Thickness>
+    <Thickness x:Key="Gap.BannerRow">0,3,0,3</Thickness>
+    <!-- Lines of a text list, and the ones nested under them. -->
+    <Thickness x:Key="Gap.ListLine">0,3,0,3</Thickness>
+    <Thickness x:Key="Gap.ListSubLine">12,3,0,3</Thickness>
+    <!-- Buttons under a list that fills the dialog: level with the cards left of its scrollbar. -->
+    <Thickness x:Key="Gap.DialogFooter">0,12,36,0</Thickness>
 
     <!-- A dropdown stays clear of the control that opened it. -->
     <Thickness x:Key="Gap.Popup">0,2,0,0</Thickness>

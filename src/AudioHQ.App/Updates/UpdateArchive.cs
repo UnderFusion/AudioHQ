@@ -14,7 +14,7 @@ internal sealed record StagedUpdate(string Path, byte[] Hash);
 internal static class UpdateArchive
 {
     internal static async Task<StagedUpdate> StageAsync(PortableRelease release, Stream source,
-        string directory, CancellationToken token)
+        string directory, CancellationToken token, IProgress<int>? percent = null)
     {
         if (release.Digest is null || release.Size is <= 0 or > PortableRelease.MaxBytes)
             throw new InvalidDataException("No verifiable portable package.");
@@ -22,7 +22,7 @@ internal static class UpdateArchive
         string stem = Path.Combine(directory, $"AudioHQ.Update-{Guid.NewGuid():N}");
         await using var zip = new FileStream(stem + ".zip", FileMode.CreateNew, FileAccess.ReadWrite,
             FileShare.None, 65536, FileOptions.Asynchronous | FileOptions.DeleteOnClose);
-        await CopyExactAsync(source, zip, release.Size, token).ConfigureAwait(false);
+        await CopyExactAsync(source, zip, release.Size, token, percent: percent).ConfigureAwait(false);
         zip.Position = 0;
         var digest = await SHA256.HashDataAsync(zip, token).ConfigureAwait(false);
         if (!release.Digest.Equals(Convert.ToHexString(digest), StringComparison.OrdinalIgnoreCase))
@@ -64,9 +64,11 @@ internal static class UpdateArchive
     }
 
     private static async Task CopyExactAsync(Stream input, Stream output, long expected, CancellationToken token,
-        IncrementalHash? hash = null)
+        IncrementalHash? hash = null, IProgress<int>? percent = null)
     {
         byte[] buffer = new byte[65536];
+        long total = expected;
+        int reported = -1;
         int count;
         while ((count = await input.ReadAsync(buffer, token).ConfigureAwait(false)) > 0)
         {
@@ -74,6 +76,8 @@ internal static class UpdateArchive
             if (expected < 0) throw new InvalidDataException("Update exceeds declared size.");
             hash?.AppendData(buffer, 0, count);
             await output.WriteAsync(buffer.AsMemory(0, count), token).ConfigureAwait(false);
+            int done = (int)((total - expected) * 100 / total);
+            if (done != reported) percent?.Report(reported = done);
         }
         if (expected != 0) throw new InvalidDataException("Incomplete update.");
     }

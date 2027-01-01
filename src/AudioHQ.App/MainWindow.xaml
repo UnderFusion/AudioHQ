@@ -301,6 +301,34 @@
 
         <!-- MAIN: source master + output strips (unchanged). -->
         <DockPanel Margin="{StaticResource MainContentMargin}">
+            <!-- An update found at startup: install it or read its notes right here. Separate from
+                 the status bubble below, which device messages keep replacing. -->
+            <Border DockPanel.Dock="Top" CornerRadius="{StaticResource Radius.Lg}" Padding="{StaticResource Inset.Banner}"
+                    Margin="{StaticResource Gap.BottomM}" BorderThickness="{StaticResource Edge.Popup}"
+                    Background="{StaticResource Brush.InfoBubble}" BorderBrush="{StaticResource Brush.AccentInfo}"
+                    DataContext="{Binding Updates}"
+                    Visibility="{Binding ShowBanner, Converter={StaticResource BoolToVis}}">
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#x2715;"
+                            Width="{StaticResource Banner.CloseSize}" Height="{StaticResource Banner.CloseSize}"
+                            Margin="{StaticResource Gap.LeftS}" VerticalAlignment="Center"
+                            ToolTip="Dismiss" Command="{Binding DismissCommand}" />
+                    <!-- The buttons drop under the text when the window is narrow. -->
+                    <WrapPanel>
+                        <TextBlock Text="{Binding Status}" Foreground="{StaticResource Brush.TextPrimary}"
+                                   FontSize="{StaticResource FontSize.Body}" TextWrapping="Wrap" VerticalAlignment="Center"
+                                   Margin="{StaticResource Gap.BannerText}" AutomationProperties.LiveSetting="Polite" />
+                        <StackPanel Orientation="Horizontal" Margin="{StaticResource Gap.BannerRow}">
+                            <Button Content="Update now" Style="{StaticResource DarkButtonAccent}" Padding="{StaticResource Inset.Button}"
+                                    Command="{Binding InstallCommand}" Margin="{StaticResource Gap.RightS}"
+                                    ToolTip="Downloads the new version, checks it and restarts AudioHQ" />
+                            <Button Content="What's new" Style="{StaticResource DarkButton}" Padding="{StaticResource Inset.Button}"
+                                    Click="WhatsNew_Click" />
+                        </StackPanel>
+                    </WrapPanel>
+                </DockPanel>
+            </Border>
+
             <!-- Status notification: a self-dismissing toast (X to close). Blue frame for
                  informational notices (source switched/restored), red for failures. -->
             <Border DockPanel.Dock="Top" CornerRadius="{StaticResource Radius.Lg}" Padding="10,7" Margin="{StaticResource Gap.BottomM}" BorderThickness="1">

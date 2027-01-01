@@ -577,7 +577,9 @@ it touches per-application Windows volumes, not the capture/fan-out pipeline.
 
 ## Portable updates
 
-`UpdateViewModel` provides the About section in Options. Startup checks are
+`UpdateViewModel` provides the About section in Options and the update banner in
+the main window. The banner belongs to the startup check and has its own state,
+so device messages in the status bubble cannot replace it. Startup checks are
 opt-in and checks never install anything. `ReleaseClient` reads the
 [latest stable GitHub release](https://docs.github.com/en/rest/releases/releases#get-the-latest-release)
 for UnderFusion/AudioHQ. Requests have deadlines. Redirects are disabled
@@ -585,9 +587,13 @@ except for a single HTTPS asset redirect to an allowed GitHub asset host.
 `PortableRelease` requires a canonical three-part tag and compares numeric
 versions. An unverified or missing package permits version display only.
 
-Only a Release, self-contained, single-file win-x64 build produced with
-`PortableBuild=true` and named `AudioHQ.exe` enables installation. After
-confirmation, `UpdateArchive` streams the bounded ZIP to a temporary file,
+Any copy running as `AudioHQ.exe` can install an update, including a build from
+source: the downloaded app does the replacing and needs nothing from the old one.
+The downloaded app itself must be a Release, self-contained, single-file win-x64
+build produced with `PortableBuild=true`. A source build says in the question that
+the release replaces it. The `RestoreBuiltExe` target in `AudioHQ.App.csproj` puts
+the built exe back on the next build; the SDK alone would keep the newer release.
+After confirmation, `UpdateArchive` streams the bounded ZIP to a temporary file,
 verifies GitHub's SHA-256 digest and accepts one expected entry. Extraction
 uses a locally generated sibling name and a size limit. The executable's
 product version must match. This trusts the GitHub account and transport.
@@ -600,6 +606,12 @@ the original process to exit, copies itself and atomically replaces the
 original with a backup. A failed launch or exit before startup confirmation
 triggers rollback. A slow, still-live process is left alone after 45 seconds
 with its backup retained. See [verification](VERIFICATION.md) for recovery.
+
+`ChangelogWindow` (What's new) shows `CHANGELOG.md`, embedded in the exe. When an
+update is available it also fetches that file as tagged for the new release from
+`raw.githubusercontent.com`, only while the window is open, and lists the newer
+versions first. `Changelog.Parse` stops where the numbering restarted (0.5.0, July
+2026), because the older series used some of the same numbers.
 
 ## Error handling & logging
 

@@ -67,7 +67,8 @@ A processing benchmark or a preset value cannot establish acoustic latency.
    preserved settings, single tray icon and previous executable backup.
 4. Repeat without network connectivity and with a read-only installation
    folder. A failed check or download must leave the running version intact.
-   A development build must never offer in-place replacement.
-5. For manual recovery, exit the app and restore `AudioHQ.exe.bak`. If the
+5. Update a source build the same way. The question must say that the release
+   replaces it, and the next `start.bat` must start the built version again.
+6. For manual recovery, exit the app and restore `AudioHQ.exe.bak`. If the
    preferences file was damaged, verify recovery from `settings.json.bak` in
    the profile before restoring a separate backup.

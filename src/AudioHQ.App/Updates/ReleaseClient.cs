@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Net;
 using System.Net.Http;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using AudioHQ.Core;
@@ -21,22 +22,29 @@ internal sealed class ReleaseClient(HttpClient client)
         return await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token).ConfigureAwait(false);
     }
 
-    internal async Task<PortableRelease> LatestAsync(CancellationToken token)
+    internal async Task<PortableRelease> LatestAsync(CancellationToken token) =>
+        PortableRelease.Parse(await ReadAsync(
+            new Uri($"https://api.github.com/repos/{PortableRelease.Repository}/releases/latest"), token).ConfigureAwait(false));
+
+    internal async Task<string> ChangelogAsync(Version version, CancellationToken token) =>
+        Encoding.UTF8.GetString(await ReadAsync(PortableRelease.Changelog(version), token).ConfigureAwait(false));
+
+    private async Task<byte[]> ReadAsync(Uri uri, CancellationToken token)
     {
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
         deadline.CancelAfter(TimeSpan.FromSeconds(12));
-        var uri = new Uri($"https://api.github.com/repos/{PortableRelease.Repository}/releases/latest");
         using var response = await GetAsync(uri, deadline.Token).ConfigureAwait(false);
         response.EnsureSuccessStatusCode();
         await response.Content.LoadIntoBufferAsync(1024 * 1024, deadline.Token).ConfigureAwait(false);
-        return PortableRelease.Parse(await response.Content.ReadAsByteArrayAsync(deadline.Token).ConfigureAwait(false));
+        return await response.Content.ReadAsByteArrayAsync(deadline.Token).ConfigureAwait(false);
     }
 
     internal static bool IsAssetLocation(Uri? uri) =>
         uri is { IsAbsoluteUri: true, Scheme: "https", IsDefaultPort: true, UserInfo.Length: 0 } &&
         uri.Host is "release-assets.githubusercontent.com" or "objects.githubusercontent.com";
 
-    internal async Task<StagedUpdate> StageAsync(PortableRelease release, string directory, CancellationToken token)
+    internal async Task<StagedUpdate> StageAsync(PortableRelease release, string directory, CancellationToken token,
+        IProgress<int>? percent = null)
     {
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
         deadline.CancelAfter(TimeSpan.FromMinutes(5));
@@ -49,6 +57,6 @@ internal sealed class ReleaseClient(HttpClient client)
         if (response.Content.Headers.ContentLength is long length && length != release.Size)
             throw new InvalidDataException("Unexpected download size.");
         await using var source = await response.Content.ReadAsStreamAsync(deadline.Token).ConfigureAwait(false);
-        return await UpdateArchive.StageAsync(release, source, directory, deadline.Token).ConfigureAwait(false);
+        return await UpdateArchive.StageAsync(release, source, directory, deadline.Token, percent).ConfigureAwait(false);
     }
 }

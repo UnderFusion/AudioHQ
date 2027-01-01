@@ -16,8 +16,14 @@ internal static class PortableInstaller
     private const string Apply = "--apply-update";
     private const string Cleanup = "--finish-update";
 
-    internal static bool Supported => IsPortable &&
+    /// <summary>
+    /// The downloaded app replaces AudioHQ.exe and needs nothing from the copy it replaces, so a
+    /// build from source can update too. Its next build simply puts its own exe back.
+    /// </summary>
+    internal static bool Supported =>
         string.Equals(Path.GetFileName(Environment.ProcessPath), "AudioHQ.exe", StringComparison.OrdinalIgnoreCase);
+
+    internal static bool IsSourceBuild => !IsPortable;
 
     private static bool IsPortable
     {
@@ -47,7 +53,7 @@ internal static class PortableInstaller
         string name = Path.GetFileNameWithoutExtension(staged.Path);
         Guid key = Guid.ParseExact(name["AudioHQ.Update-".Length..], "N");
         if (!Supported || staged.Path != Path.Combine(AppContext.BaseDirectory, HelperName(key)))
-            throw new InvalidOperationException("The update must be beside the portable app.");
+            throw new InvalidOperationException("The update must be beside AudioHQ.exe.");
 
         using var ready = new EventWaitHandle(false, EventResetMode.AutoReset, EventName(key), out bool created);
         if (!created) throw new InvalidOperationException("An update is already in progress.");

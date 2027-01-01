@@ -97,10 +97,23 @@ public sealed class UpdateTests : IDisposable
         byte[] zip = Package($"AudioHQ-{version}-win-x64/AudioHQ.exe");
         var release = new PortableRelease(version, zip.Length, Convert.ToHexString(SHA256.HashData(zip)));
         using var data = new MemoryStream(zip);
-        var staged = await UpdateArchive.StageAsync(release, data, _directory, CancellationToken.None);
+        var seen = new LastPercent();
+        var staged = await UpdateArchive.StageAsync(release, data, _directory, CancellationToken.None, seen);
+        Assert.Equal(100, seen.Last);
         Assert.Equal(staged.Path, Assert.Single(Directory.GetFiles(_directory)));
         Assert.Equal(SHA256.HashData(File.ReadAllBytes(typeof(MixerSettings).Assembly.Location)), staged.Hash);
         Assert.Equal(File.ReadAllBytes(typeof(MixerSettings).Assembly.Location), File.ReadAllBytes(staged.Path));
+    }
+
+    private sealed class LastPercent : IProgress<int>
+    {
+        public int Last { get; private set; } = -1;
+
+        public void Report(int value)
+        {
+            Assert.True(value > Last);
+            Last = value;
+        }
     }
 
     [Theory]

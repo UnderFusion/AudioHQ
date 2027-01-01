@@ -3,6 +3,16 @@
 All notable changes to AudioHQ. One entry per version bump
 (see the repository versioning conventions - patch bump on every edit batch).
 
+## 0.6.8 - 2027-01-01
+
+- The update banner has an Update now button that downloads, installs and restarts, with the
+  progress shown in place. It stays until you close it or update.
+- Updates can be installed from every copy of the app, including one built from source. Before,
+  such a copy announced the update but kept its install button disabled. Building again brings
+  your own version back.
+- New What's new window with the changes in every version, opened from Options or the update
+  banner. It shows the notes of an available update before you install it.
+
 ## 0.6.7 - 2026-12-31
 
 - Public release of everything since 0.5.39.

@@ -75,10 +75,7 @@ public sealed class MixerViewModel : ViewModelBase, IDisposable
     public MixerViewModel()
     {
         _settings = MixerSettings.Load();
-        Updates = new UpdateViewModel(_settings, () => { Save(); return !_dirty; }, message =>
-        {
-            if (string.IsNullOrEmpty(_status.Message)) SetStatus(message, false);
-        });
+        Updates = new UpdateViewModel(_settings, () => { Save(); return !_dirty; });
         _eqPresets = new EqPresetStore(_settings.EqPresets, Save);
         _selectedLatency = LatencyPresets.FirstOrDefault(p => p.Ms == _settings.LatencyMs)
                            ?? LatencyPresets[1];

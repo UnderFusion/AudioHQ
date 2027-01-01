@@ -108,6 +108,10 @@
                     <TextBlock Text="{Binding About}" Style="{StaticResource DialogBody}" />
                     <TextBlock Text="{Binding Status}" Style="{StaticResource DialogSectionLabel}" TextWrapping="Wrap"
                                Margin="{StaticResource Gap.TopXs}" AutomationProperties.LiveSetting="Polite" />
+                    <Button Content="{Binding InstallLabel}" Style="{StaticResource DarkButtonAccent}"
+                            Command="{Binding InstallCommand}" Margin="{StaticResource Gap.TopM}"
+                            ToolTip="Downloads the new version, checks it and restarts AudioHQ"
+                            Visibility="{Binding HasUpdate, Converter={StaticResource BoolToVis}}" />
                 </StackPanel>
                 <Border Style="{StaticResource SectionDivider}" />
                 <CheckBox Content="Check for updates at startup" Style="{StaticResource DialogCheckBox}"
@@ -119,9 +123,9 @@
                     </Grid.ColumnDefinitions>
                     <Button Content="Check for updates" Style="{StaticResource DarkButton}" Command="{Binding CheckCommand}"
                             Margin="{StaticResource Gap.RightXs}" />
-                    <Button Grid.Column="1" Content="Install and restart" Style="{StaticResource DarkButtonAccent}"
-                            Command="{Binding InstallCommand}" Margin="{StaticResource Gap.LeftXs}"
-                            ToolTip="Requires a verified newer portable release" />
+                    <Button Grid.Column="1" Content="What's new" Style="{StaticResource DarkButton}"
+                            Click="WhatsNew_Click" Margin="{StaticResource Gap.LeftXs}"
+                            ToolTip="See what each version changed" />
                 </Grid>
             </StackPanel>
         </Border>

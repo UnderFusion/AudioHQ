@@ -96,6 +96,11 @@ public partial class MainWindow : AppWindow
         if (_viewModel is not null) ScenesWindow.ShowFor(this, _viewModel.Scenes);
     }
 
+    private void WhatsNew_Click(object sender, RoutedEventArgs e)
+    {
+        if (_viewModel is not null) ChangelogWindow.ShowFor(this, _viewModel.Updates);
+    }
+
     private void Options_Click(object sender, RoutedEventArgs e)
     {
         var window = OwnedWindows.OfType<OptionsWindow>().FirstOrDefault();

@@ -90,9 +90,10 @@ information before sharing excerpts.
 ## Updates and settings
 
 Open **Options**, then choose **Check for updates** under **About and updates**.
-Startup checks are off by default. Checks contact GitHub Releases without
-sending audio, device names or settings. On the portable build, **Install and
-restart** asks for confirmation before downloading. Playback pauses during restart.
+Startup checks are off by default. Checks contact GitHub without sending audio,
+device names or settings. When a new version is out, **Update** downloads it, checks
+it and restarts AudioHQ after you confirm. Playback pauses during restart.
+**What's new** lists the changes in every version, including one you have not installed yet.
 
 Upgrading from v0.5.37 or older, which has no update button? Exit AudioHQ from the tray,
 extract the new ZIP and run the new `AudioHQ.exe`. Your preferences and EQ presets
