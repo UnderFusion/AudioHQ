@@ -3,6 +3,17 @@
 All notable changes to AudioHQ. One entry per version bump
 (see the repository versioning conventions - patch bump on every edit batch).
 
+## 0.7.0 - 2027-01-01
+
+- Public release of everything since 0.6.7: updates you can install and read about inside the app.
+- Update now in the blue banner downloads the new version, installs it and restarts AudioHQ.
+- What's new lists the changes in every version. It opens by itself after an update, and older
+  versions unfold when clicked.
+- With automatic checks turned on in Options, AudioHQ also looks for updates every few hours
+  while it runs, not only at startup.
+- Slow downloads are no longer cut off. If a new version cannot be installed, the previous one
+  starts again.
+
 ## 0.6.9 - 2027-01-01
 
 - What's new opens by itself after an update and marks everything that changed since your

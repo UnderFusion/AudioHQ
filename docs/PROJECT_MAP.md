@@ -199,6 +199,7 @@ docs/
   screenshot.png             main GitHub picture: mixer and app list with example data
   eq-and-scenes.png          GitHub picture of the equalizer and Scenes windows
   full-screen.png            GitHub picture of the full-screen mixer
+  whats-new.png              GitHub picture of the What's new window after an update
   ARCHITECTURE.md            technical documentation (signal flow, threading, errors)
   VERIFICATION.md            automated checks, hardware scenarios and release procedure
 CHANGELOG.md                 one entry per version bump

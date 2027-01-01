@@ -24,6 +24,7 @@
 - **App volumes next to it.** Turn down a game or a call without leaving the mixer.
 - **Whole mixes in one key press.** Save them as scenes and switch with a hotkey or from the tray.
 - **Short delay.** About 26 ms measured on the 15 ms preset and 35 ms on the 30 ms preset, before your hardware adds its own.
+- **Updates from inside the app.** Install a new version without visiting GitHub and read what changed.
 - **Portable and free.** One file, no installer, no account.
 
 ## Play through a second device
@@ -95,6 +96,10 @@ device names or settings. When a new version is out, **Update** downloads it, ch
 it and restarts AudioHQ after you confirm. Playback pauses during restart.
 **What's new** lists the changes in every version, including one you have not installed yet.
 It opens by itself after an update.
+
+<p align="center">
+  <img src="docs/whats-new.png" width="520" alt="What's new window after an update, with the latest changes open and older versions folded">
+</p>
 
 Upgrading from v0.5.37 or older, which has no update button? Exit AudioHQ from the tray,
 extract the new ZIP and run the new `AudioHQ.exe`. Your preferences and EQ presets
