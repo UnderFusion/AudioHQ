@@ -84,8 +84,11 @@ public sealed class MixerSettings
     // Opt-in: per-output delay controls. Off also means no delay is applied.
     public bool OutputDelayEnabled { get; set; }
 
-    // Opt-in: check for a newer release when the app starts. Off unless the user enables it.
+    // Opt-in: look for a newer release at startup and while running. Off unless the user enables it.
     public bool CheckForUpdatesOnStartup { get; set; }
+
+    // The version that ran last, so the first start of a newer one can show what changed.
+    public string? LastVersion { get; set; }
 
     private static string FilePath => SettingsLocation.FilePath;
 

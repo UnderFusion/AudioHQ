@@ -15,6 +15,10 @@ internal sealed record PortableRelease(Version Version, long Size, string? Diges
     internal string Archive => $"{Folder}-portable.zip";
     internal Uri Download => new($"https://github.com/{Repository}/releases/download/v{Version}/{Archive}");
 
+    /// <summary>The changelog exactly as it was when that version was released.</summary>
+    internal static Uri Changelog(Version version) =>
+        new($"https://raw.githubusercontent.com/{Repository}/v{version}/CHANGELOG.md");
+
     internal static PortableRelease Parse(ReadOnlyMemory<byte> json)
     {
         using var doc = JsonDocument.Parse(json);

@@ -50,12 +50,39 @@
         <Setter Property="SnapsToDevicePixels" Value="True" />
     </Style>
 
+    <!-- A card whose first row is a DisclosureToggle. -->
+    <Style x:Key="DisclosureCard" TargetType="Border">
+        <Setter Property="Background" Value="{StaticResource Brush.SurfaceRaised}" />
+        <Setter Property="CornerRadius" Value="{StaticResource Radius.Card}" />
+        <Setter Property="Margin" Value="{StaticResource Gap.BottomS}" />
+    </Style>
+
     <!-- Hairline between groups inside a section card. -->
     <Style x:Key="SectionDivider" TargetType="Border">
         <Setter Property="Height" Value="{StaticResource Size.Hairline}" />
         <Setter Property="Background" Value="{StaticResource Brush.Divider}" />
         <Setter Property="Margin" Value="{StaticResource Gap.Divider}" />
         <Setter Property="SnapsToDevicePixels" Value="True" />
+    </Style>
+
+    <!-- Small label after a title ("New", "Installed"). -->
+    <Style x:Key="Badge" TargetType="Border">
+        <Setter Property="Background" Value="{StaticResource Brush.Control}" />
+        <Setter Property="CornerRadius" Value="{StaticResource Radius.Sm}" />
+        <Setter Property="Padding" Value="{StaticResource Inset.Badge}" />
+        <Setter Property="Margin" Value="{StaticResource Gap.LeftS}" />
+        <Setter Property="HorizontalAlignment" Value="Left" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+
+    <Style x:Key="BadgeAccent" TargetType="Border" BasedOn="{StaticResource Badge}">
+        <Setter Property="Background" Value="{StaticResource Brush.AccentInfo}" />
+    </Style>
+
+    <Style x:Key="BadgeText" TargetType="TextBlock">
+        <Setter Property="Foreground" Value="{StaticResource Brush.OnAccent}" />
+        <Setter Property="FontSize" Value="{StaticResource FontSize.Small}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
     </Style>
 
     <Style x:Key="StripName" TargetType="TextBlock">

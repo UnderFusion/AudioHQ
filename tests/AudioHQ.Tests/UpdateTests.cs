@@ -97,10 +97,23 @@ public sealed class UpdateTests : IDisposable
         byte[] zip = Package($"AudioHQ-{version}-win-x64/AudioHQ.exe");
         var release = new PortableRelease(version, zip.Length, Convert.ToHexString(SHA256.HashData(zip)));
         using var data = new MemoryStream(zip);
-        var staged = await UpdateArchive.StageAsync(release, data, _directory, CancellationToken.None);
+        var seen = new LastPercent();
+        var staged = await UpdateArchive.StageAsync(release, data, _directory, CancellationToken.None, seen);
+        Assert.Equal(100, seen.Last);
         Assert.Equal(staged.Path, Assert.Single(Directory.GetFiles(_directory)));
         Assert.Equal(SHA256.HashData(File.ReadAllBytes(typeof(MixerSettings).Assembly.Location)), staged.Hash);
         Assert.Equal(File.ReadAllBytes(typeof(MixerSettings).Assembly.Location), File.ReadAllBytes(staged.Path));
+    }
+
+    private sealed class LastPercent : IProgress<int>
+    {
+        public int Last { get; private set; } = -1;
+
+        public void Report(int value)
+        {
+            Assert.True(value > Last);
+            Last = value;
+        }
     }
 
     [Theory]
@@ -144,6 +157,34 @@ public sealed class UpdateTests : IDisposable
             Assert.Throws<InvalidOperationException>(() => PortableInstaller.Install(helper, target, () => false));
         Assert.Equal(success ? "new" : "old", File.ReadAllText(target));
         Assert.False(File.Exists(helper + ".tmp"));
+    }
+
+    [Fact]
+    public async Task WaitsForAnExecutableThatIsStillLocked()
+    {
+        string helper = Path.Combine(_directory, "helper");
+        string target = Path.Combine(_directory, "AudioHQ.exe");
+        File.WriteAllText(helper, "new");
+        File.WriteAllText(target, "old");
+        var scanner = new FileStream(target, FileMode.Open, FileAccess.Read, FileShare.Read);
+        var install = Task.Run(() => PortableInstaller.Install(helper, target, () => true));
+        await Task.Delay(400);
+        Assert.False(install.IsCompleted);
+        await scanner.DisposeAsync();
+        await install;
+        Assert.Equal("new", File.ReadAllText(target));
+        Assert.Equal("old", File.ReadAllText(target + ".bak"));
+    }
+
+    [Fact]
+    public void OnlyAbandonedInstallersAreCleanedUp()
+    {
+        string abandoned = Path.Combine(_directory, $"AudioHQ.Update-{Guid.NewGuid():N}.exe");
+        string[] kept = ["AudioHQ.exe", "AudioHQ.exe.bak", "AudioHQ.Update-notes.exe", Path.GetFileName(abandoned) + ".tmp"];
+        foreach (string name in kept.Append(Path.GetFileName(abandoned))) File.WriteAllText(Path.Combine(_directory, name), "");
+        PortableInstaller.CleanUpLeftovers(_directory);
+        Assert.Equal(kept.Order(StringComparer.Ordinal),
+            Directory.GetFiles(_directory).Select(p => Path.GetFileName(p)!).Order(StringComparer.Ordinal));
     }
 
     [Fact]

@@ -64,10 +64,12 @@ A processing benchmark or a preset value cannot establish acoustic latency.
 3. In a disposable writable folder with an earlier updater-capable portable
    build, check for updates. Cancel once and verify uninterrupted mirroring.
    Confirm on a second attempt. Verify the same program path, new version,
-   preserved settings, single tray icon and previous executable backup.
+   preserved settings, single tray icon and previous executable backup. What's new
+   must open once by itself and mark the versions since the previous one.
 4. Repeat without network connectivity and with a read-only installation
    folder. A failed check or download must leave the running version intact.
-   A development build must never offer in-place replacement.
-5. For manual recovery, exit the app and restore `AudioHQ.exe.bak`. If the
+5. Update a source build the same way. The question must say that the release
+   replaces it, and the next `start.bat` must start the built version again.
+6. For manual recovery, exit the app and restore `AudioHQ.exe.bak`. If the
    preferences file was damaged, verify recovery from `settings.json.bak` in
    the profile before restoring a separate backup.

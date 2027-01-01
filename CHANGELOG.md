@@ -3,6 +3,40 @@
 All notable changes to AudioHQ. One entry per version bump
 (see the repository versioning conventions - patch bump on every edit batch).
 
+## 0.7.0 - 2027-01-01
+
+- Public release of everything since 0.6.7: updates you can install and read about inside the app.
+- Update now in the blue banner downloads the new version, installs it and restarts AudioHQ.
+- What's new lists the changes in every version. It opens by itself after an update, and older
+  versions unfold when clicked.
+- With automatic checks turned on in Options, AudioHQ also looks for updates every few hours
+  while it runs, not only at startup.
+- Slow downloads are no longer cut off. If a new version cannot be installed, the previous one
+  starts again.
+
+## 0.6.9 - 2027-01-01
+
+- What's new opens by itself after an update and marks everything that changed since your
+  previous version.
+- The list is short now: the newest changes are open, older versions are single rows that unfold
+  when clicked, and Show older versions adds more.
+- Automatic update checks also run every few hours while the app stays open, not only at startup.
+  Closing the banner hides it for that version only.
+- Updates work on slow connections, as long as the download keeps moving. An interrupted download
+  says so.
+- If a new version cannot be installed, AudioHQ starts your previous one again instead of staying
+  closed.
+
+## 0.6.8 - 2027-01-01
+
+- The update banner has an Update now button that downloads, installs and restarts, with the
+  progress shown in place. It stays until you close it or update.
+- Updates can be installed from every copy of the app, including one built from source. Before,
+  such a copy announced the update but kept its install button disabled. Building again brings
+  your own version back.
+- New What's new window with the changes in every version, opened from Options or the update
+  banner. It shows the notes of an available update before you install it.
+
 ## 0.6.7 - 2026-12-31
 
 - Public release of everything since 0.5.39.

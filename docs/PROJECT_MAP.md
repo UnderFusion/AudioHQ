@@ -102,7 +102,8 @@ src/
       PlaybackToolsViewModel.cs level meters, output delay and test click
       LevelMeterViewModel.cs one strip's meter bar
       AppearanceViewModel.cs window header choice
-      UpdateViewModel.cs     check preferences, status, consent and restart
+      UpdateViewModel.cs     check preferences, banner, status, consent and restart
+      ChangelogViewModel.cs  built-in history plus the notes of an available update
       SourceDeviceSync.cs    reconcile the UI endpoint list and cache live identities
       ChannelDeviceSync.cs   reconcile presence and safe output endpoint replacements
       SourceCapture.cs       try a fresh capture and report device-specific errors
@@ -118,6 +119,7 @@ src/
     EqWindow.xaml(.cs)       per-channel graphic-EQ editor dialog
     OptionsWindow.xaml(.cs)  audio, startup, tray, About and updates
     ScenesWindow.xaml(.cs)   save, switch, rename and assign hotkeys to scenes
+    ChangelogWindow.xaml(.cs) What's new: changes per version, with the update button
     Scenes/
       SceneDefinition.cs     persisted mix snapshot
       SceneStore.cs          the only place that saves, applies and deletes scenes
@@ -131,6 +133,7 @@ src/
     Updates/
       PortableRelease.cs     stable GitHub tag, ZIP identity, size and digest rules
       ReleaseClient.cs       time-bounded metadata and portable asset requests
+      Changelog.cs           CHANGELOG.md parser for the What's new window
       UpdateArchive.cs       streaming verification and single executable extraction
       PortableInstaller.cs   process handoff, replacement, startup check and rollback
     AppMixerWindow.cs        host window used while the app mixer is detached
@@ -188,6 +191,7 @@ tests/
     SettingsSanitizerTests.cs invalid settings, nulls and duplicate records
     MixerSettingsResilienceTests.cs backup recovery and preferences
     WindowFrameTests.cs      header choice, strip widths and saved window size
+    ChangelogTests.cs        changelog parsing, merging with newer notes and the update banner
     UpdateTests.cs           versions, archive validation, replacement and rollback
     ReleaseClientTests.cs    API requests, network failures and redirects
 docs/
@@ -195,6 +199,7 @@ docs/
   screenshot.png             main GitHub picture: mixer and app list with example data
   eq-and-scenes.png          GitHub picture of the equalizer and Scenes windows
   full-screen.png            GitHub picture of the full-screen mixer
+  whats-new.png              GitHub picture of the What's new window after an update
   ARCHITECTURE.md            technical documentation (signal flow, threading, errors)
   VERIFICATION.md            automated checks, hardware scenarios and release procedure
 CHANGELOG.md                 one entry per version bump

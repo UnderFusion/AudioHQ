@@ -28,8 +28,17 @@
     <!-- Embedded in the exe so the tray loads it from a resource stream - no file
          needs to sit next to the exe (keeps the portable build a single file). -->
     <EmbeddedResource Include="app.ico" />
+    <!-- Shown in the What's new window. -->
+    <EmbeddedResource Include="..\..\CHANGELOG.md" LogicalName="CHANGELOG.md" />
     <Resource Include="Resources\Cursors\*.cur" />
     <InternalsVisibleTo Include="AudioHQ.Tests" />
   </ItemGroup>
+
+  <!-- An in-app update leaves a newer release exe here, which the SDK's "copy if newer" step would
+       keep, so the next build would start the release instead of the code just built. -->
+  <Target Name="RestoreBuiltExe" AfterTargets="CopyFilesToOutputDirectory"
+          Condition="'$(AppHostIntermediatePath)' != '' and Exists('$(AppHostIntermediatePath)')">
+    <Copy SourceFiles="$(AppHostIntermediatePath)" DestinationFiles="$(OutDir)$(AssemblyName).exe" SkipUnchangedFiles="true" />
+  </Target>
 
 </Project>

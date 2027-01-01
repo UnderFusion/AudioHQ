@@ -16,8 +16,14 @@ internal static class PortableInstaller
     private const string Apply = "--apply-update";
     private const string Cleanup = "--finish-update";
 
-    internal static bool Supported => IsPortable &&
+    /// <summary>
+    /// The downloaded app replaces AudioHQ.exe and needs nothing from the copy it replaces, so a
+    /// build from source can update too. Its next build simply puts its own exe back.
+    /// </summary>
+    internal static bool Supported =>
         string.Equals(Path.GetFileName(Environment.ProcessPath), "AudioHQ.exe", StringComparison.OrdinalIgnoreCase);
+
+    internal static bool IsSourceBuild => !IsPortable;
 
     private static bool IsPortable
     {
@@ -47,7 +53,7 @@ internal static class PortableInstaller
         string name = Path.GetFileNameWithoutExtension(staged.Path);
         Guid key = Guid.ParseExact(name["AudioHQ.Update-".Length..], "N");
         if (!Supported || staged.Path != Path.Combine(AppContext.BaseDirectory, HelperName(key)))
-            throw new InvalidOperationException("The update must be beside the portable app.");
+            throw new InvalidOperationException("The update must be beside AudioHQ.exe.");
 
         using var ready = new EventWaitHandle(false, EventResetMode.AutoReset, EventName(key), out bool created);
         if (!created) throw new InvalidOperationException("An update is already in progress.");
@@ -59,7 +65,8 @@ internal static class PortableInstaller
             throw new InvalidDataException("The staged executable changed.");
         token.ThrowIfCancellationRequested();
         using var helper = Start(staged.Path, Apply, key);
-        if (!await Task.Run(() => ready.WaitOne(TimeSpan.FromSeconds(20)), CancellationToken.None))
+        // An antivirus may scan the new program before it lets it run.
+        if (!await Task.Run(() => ready.WaitOne(TimeSpan.FromSeconds(60)), CancellationToken.None))
             throw new TimeoutException("The update helper did not start.");
         token.ThrowIfCancellationRequested();
         commit.Set();
@@ -90,6 +97,7 @@ internal static class PortableInstaller
         }
 
         string target = Path.Combine(folder, "AudioHQ.exe");
+        bool closed = false;
         try
         {
             if (!IsPortable || !string.Equals(Environment.ProcessPath, helper, StringComparison.OrdinalIgnoreCase)) return true;
@@ -100,15 +108,46 @@ internal static class PortableInstaller
             ready.Set();
             if (!commit.WaitOne(TimeSpan.FromSeconds(25))) return true;
             if (!parent.WaitForExit(30000)) throw new TimeoutException("AudioHQ is still running.");
+            closed = true;
             Install(helper, target, () => LaunchAndCheck(target, key));
         }
         catch (Exception ex)
         {
             Log.Write($"Update installation failed: {ex.Message}");
-            MessageWindow.ShowError("Update failed",
-                $"Check AudioHQ.exe and its backup before restarting.\n{ex.Message}");
+            MessageWindow.ShowError("Update failed", (closed && RestartPrevious(helper, target, key)
+                ? "AudioHQ is running its previous version again."
+                : "Check AudioHQ.exe and its backup before restarting.") + $"\n{ex.Message}");
         }
         return true;
+    }
+
+    /// <summary>A failed update must not leave the user without sound until they restart the app.</summary>
+    private static bool RestartPrevious(string helper, string target, Guid key)
+    {
+        try
+        {
+            static string? Product(string path) => FileVersionInfo.GetVersionInfo(path).ProductVersion;
+            if (Product(target) == Product(helper)) return false; // the failed version is still in place
+            using var previous = Start(target, Cleanup, key);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Log.Write($"Could not restart the previous version: {ex.Message}");
+            return false;
+        }
+    }
+
+    /// <summary>Removes installers an interrupted update left behind. One still running is locked.</summary>
+    internal static void CleanUpLeftovers(string folder)
+    {
+        try
+        {
+            foreach (string path in Directory.EnumerateFiles(folder, "AudioHQ.Update-*.exe"))
+                if (Guid.TryParseExact(Path.GetFileNameWithoutExtension(path)["AudioHQ.Update-".Length..], "N", out _))
+                    UpdateArchive.TryDelete(path);
+        }
+        catch (Exception ex) { Log.Write($"Update cleanup skipped: {ex.Message}"); }
     }
 
     private static bool LaunchAndCheck(string target, Guid key)
@@ -151,18 +190,35 @@ internal static class PortableInstaller
         File.Copy(helper, replacement);
         try
         {
-            File.Replace(replacement, target, backup);
+            Replace(replacement, target, backup);
             try
             {
                 if (!launch()) throw new InvalidOperationException("The updated application stopped unexpectedly.");
             }
             catch
             {
-                File.Replace(backup, target, null);
+                Replace(backup, target, null);
                 Log.Write("Restored the previous AudioHQ executable");
                 throw;
             }
         }
         finally { UpdateArchive.TryDelete(replacement); }
+    }
+
+    /// <summary>Windows or an antivirus can hold an exe for a moment after its process has ended.</summary>
+    private static void Replace(string source, string target, string? backup)
+    {
+        for (int attempt = 1; ; attempt++)
+        {
+            try
+            {
+                File.Replace(source, target, backup);
+                return;
+            }
+            catch (Exception ex) when (attempt < 20 && ex is IOException or UnauthorizedAccessException)
+            {
+                Thread.Sleep(250);
+            }
+        }
     }
 }
